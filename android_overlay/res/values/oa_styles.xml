@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.OnlineArena.Console" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/oa_obsidian</item>
+        <item name="android:colorBackground">@color/oa_obsidian</item>
+        <item name="android:statusBarColor">@color/oa_obsidian</item>
+        <item name="android:navigationBarColor">@color/oa_obsidian</item>
+        <item name="colorPrimary">@color/oa_emerald</item>
+        <item name="colorPrimaryDark">@color/oa_obsidian</item>
+        <item name="colorAccent">@color/oa_emerald</item>
+    </style>
+</resources>

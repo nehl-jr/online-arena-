@@ -4,23 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Online Arena — 24/7 PPSSPP Multiplayer</title>
-  <meta name="description" content="Pre-configured Auto-Connect PPSSPP Android client for 24/7 Ad-Hoc multiplayer. Download the latest APK and play in 3 steps." />
+  <meta name="description" content="Online Arena v2: Native 3-screen console launcher for PPSSPP Android with 24/7 Ad-Hoc multiplayer, automatic ISO cover extraction, and zero network setup." />
   <style>
     :root {
-      --bg: #07090f;
-      --surface: #111622;
-      --surface-elevated: #171e2e;
-      --surface-border: #232d42;
-      --text: #eef2f8;
-      --muted: #93a0b8;
-      --accent: #3b82f6;
-      --accent-glow: rgba(59, 130, 246, 0.35);
-      --accent-hover: #2563eb;
-      --cyan: #22d3ee;
-      --success: #10b981;
+      --obsidian: #0B0E11;
+      --slate: #1B222C;
+      --slate-elevated: #222B38;
+      --slate-border: #2F3B4C;
+      --silver: #E2E8F0;
+      --silver-dim: #94A3B8;
+      --emerald: #10B981;
+      --emerald-dark: #059669;
+      --emerald-tint: rgba(16, 185, 129, 0.12);
+      --emerald-glow: rgba(16, 185, 129, 0.30);
       --warn-bg: rgba(245, 158, 11, 0.08);
       --warn-border: rgba(245, 158, 11, 0.32);
-      --warn-text: #fbbf24;
+      --warn-text: #FBBF24;
     }
 
     * {
@@ -32,10 +31,10 @@
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background:
-        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(59, 130, 246, 0.18), transparent 60%),
-        radial-gradient(ellipse 60% 40% at 80% 10%, rgba(34, 211, 238, 0.08), transparent 55%),
-        var(--bg);
-      color: var(--text);
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(16, 185, 129, 0.14), transparent 60%),
+        radial-gradient(ellipse 60% 35% at 85% 15%, rgba(226, 232, 240, 0.05), transparent 55%),
+        var(--obsidian);
+      color: var(--silver);
       line-height: 1.6;
       min-height: 100vh;
       padding: 24px 16px 56px;
@@ -67,9 +66,9 @@
       font-weight: 700;
       letter-spacing: 0.05em;
       text-transform: uppercase;
-      color: var(--success);
-      background: rgba(16, 185, 129, 0.1);
-      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--emerald);
+      background: var(--emerald-tint);
+      border: 1px solid rgba(16, 185, 129, 0.38);
       padding: 5px 12px;
       border-radius: 999px;
     }
@@ -78,8 +77,8 @@
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: var(--success);
-      box-shadow: 0 0 8px var(--success);
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
     }
 
     .version-pill {
@@ -87,9 +86,9 @@
       align-items: center;
       font-size: 0.76rem;
       font-weight: 600;
-      color: var(--cyan);
-      background: rgba(34, 211, 238, 0.08);
-      border: 1px solid rgba(34, 211, 238, 0.25);
+      color: var(--silver);
+      background: var(--slate);
+      border: 1px solid var(--slate-border);
       padding: 5px 12px;
       border-radius: 999px;
     }
@@ -99,14 +98,14 @@
       font-weight: 800;
       letter-spacing: -0.03em;
       margin-bottom: 12px;
-      background: linear-gradient(135deg, #ffffff 30%, #93c5fd 100%);
+      background: linear-gradient(135deg, #FFFFFF 25%, #E2E8F0 65%, #10B981 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
 
     .subtitle {
-      color: var(--muted);
+      color: var(--silver-dim);
       font-size: 1.02rem;
       max-width: 540px;
       margin: 0 auto 28px;
@@ -128,20 +127,20 @@
       max-width: 360px;
       padding: 16px 26px;
       font-size: 1.05rem;
-      font-weight: 700;
-      color: #ffffff;
-      background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
-      border: 1px solid rgba(147, 197, 253, 0.28);
+      font-weight: 800;
+      color: var(--obsidian);
+      background: linear-gradient(135deg, #34D399 0%, var(--emerald) 100%);
+      border: 1px solid rgba(52, 211, 153, 0.45);
       border-radius: 14px;
       text-decoration: none;
       transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
-      box-shadow: 0 10px 28px var(--accent-glow);
+      box-shadow: 0 10px 28px var(--emerald-glow);
     }
 
     .cta-btn:hover {
       transform: translateY(-2px);
-      filter: brightness(1.08);
-      box-shadow: 0 14px 32px rgba(59, 130, 246, 0.45);
+      filter: brightness(1.06);
+      box-shadow: 0 14px 32px rgba(16, 185, 129, 0.42);
     }
 
     .cta-btn:active {
@@ -150,24 +149,25 @@
 
     .cta-meta {
       font-size: 0.83rem;
-      color: var(--muted);
+      color: var(--silver-dim);
     }
 
     .cta-meta code {
-      color: var(--text);
-      background: var(--surface-elevated);
+      color: var(--silver);
+      background: var(--slate);
+      border: 1px solid var(--slate-border);
       padding: 2px 6px;
       border-radius: 6px;
       font-size: 0.8rem;
     }
 
     .card {
-      background: linear-gradient(180deg, var(--surface) 0%, #0d111b 100%);
-      border: 1px solid var(--surface-border);
+      background: var(--slate);
+      border: 1px solid var(--slate-border);
       border-radius: 18px;
       padding: 24px 22px;
       margin-top: 28px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
     }
 
     .card h2 {
@@ -175,22 +175,23 @@
       font-weight: 700;
       margin-bottom: 18px;
       letter-spacing: -0.01em;
+      color: var(--silver);
     }
 
     .steps {
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
     }
 
     .step {
       display: flex;
       gap: 14px;
       align-items: flex-start;
-      padding: 12px;
+      padding: 13px;
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.02);
-      border: 1px solid rgba(255, 255, 255, 0.04);
+      background: var(--obsidian);
+      border: 1px solid var(--slate-border);
     }
 
     .step-num {
@@ -198,9 +199,9 @@
       width: 32px;
       height: 32px;
       border-radius: 9px;
-      background: rgba(59, 130, 246, 0.16);
-      border: 1px solid rgba(59, 130, 246, 0.3);
-      color: #60a5fa;
+      background: var(--emerald-tint);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: var(--emerald);
       font-weight: 800;
       font-size: 0.92rem;
       display: flex;
@@ -213,16 +214,17 @@
       font-size: 0.98rem;
       font-weight: 600;
       margin-bottom: 3px;
+      color: var(--silver);
     }
 
     .step p {
       font-size: 0.9rem;
-      color: var(--muted);
+      color: var(--silver-dim);
     }
 
     .step code {
-      color: var(--text);
-      background: var(--surface-elevated);
+      color: var(--silver);
+      background: var(--slate);
       padding: 1px 6px;
       border-radius: 5px;
       font-size: 0.84rem;
@@ -242,11 +244,11 @@
       text-align: center;
       margin-top: 34px;
       font-size: 0.83rem;
-      color: var(--muted);
+      color: var(--silver-dim);
     }
 
     footer a {
-      color: #60a5fa;
+      color: var(--emerald);
       text-decoration: none;
     }
 
@@ -268,8 +270,8 @@
 
       <h1>Online Arena</h1>
       <p class="subtitle">
-        Pre-configured Auto-Connect PPSSPP Android client. Jump into online fighting
-        and co-op matches with zero manual network setup.
+        Console-grade PPSSPP Android launcher with automatic ISO cover extraction,
+        private PIN lobbies, and 24/7 Ad-Hoc multiplayer out-of-the-box.
       </p>
 
       <div class="download-wrap">
@@ -280,7 +282,7 @@
           target="_blank"
           rel="noopener noreferrer"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
             <polyline points="7 10 12 15 17 10" />
             <line x1="12" y1="15" x2="12" y2="3" />
@@ -309,19 +311,18 @@
         <div class="step">
           <div class="step-num">2</div>
           <div>
-            <h3>Load Your Own Game Backup</h3>
+            <h3>Select Your Games Folder</h3>
             <p>
-              Open <strong>Online Arena</strong> and select your own legally dumped PSP ISO/CSO game file from your device storage.
+              Open <strong>Online Arena</strong> and tap <code>+ ADD FOLDER</code> to point to your own legally dumped PSP <code>.ISO</code> / <code>.CSO</code> backups. Covers are extracted automatically.
             </p>
           </div>
         </div>
         <div class="step">
           <div class="step-num">3</div>
           <div>
-            <h3>Join or Host an Ad-Hoc Lobby</h3>
+            <h3>Join Public Arena or Private Room</h3>
             <p>
-              WLAN networking, the 24/7 relay host, port offset (<code>10000</code>), and packet relay are pre-configured out-of-the-box.
-              Just enter the game's Ad-Hoc / Multiplayer menu and play!
+              Tap any game card and choose <strong>PUBLIC ARENA</strong> (port <code>10000</code>) or <strong>PRIVATE ROOM 🔒</strong> with a 4-digit Friend PIN—zero manual network setup needed!
             </p>
           </div>
         </div>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="oa_obsidian">#0B0E11</color>
+    <color name="oa_slate">#1B222C</color>
+    <color name="oa_slate_elevated">#222B38</color>
+    <color name="oa_slate_border">#2F3B4C</color>
+    <color name="oa_silver">#E2E8F0</color>
+    <color name="oa_silver_dim">#94A3B8</color>
+    <color name="oa_emerald">#10B981</color>
+    <color name="oa_emerald_dark">#059669</color>
+    <color name="oa_emerald_tint">#132A24</color>
+</resources>

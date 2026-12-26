@@ -1,0 +1,568 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/oa_view_flipper"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/oa_obsidian">
+
+    <!-- ==================== SCREEN 0: MY GAMES ==================== -->
+    <LinearLayout
+        android:id="@+id/oa_screen_library"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <!-- Top Console Bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.08"
+                android:text="ONLINE ARENA"
+                android:textColor="@color/oa_silver"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/oa_server_pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:background="@drawable/oa_bg_pill_emerald"
+                android:paddingStart="12dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="5dp"
+                android:text="🔒 INDIA SERVER"
+                android:textColor="@color/oa_emerald"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/oa_btn_add_folder"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:background="@drawable/oa_bg_btn_emerald"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="+ ADD FOLDER"
+                android:textAllCaps="false"
+                android:textColor="@color/oa_obsidian"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/oa_btn_settings"
+                android:layout_width="44dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/oa_bg_btn_slate"
+                android:text="⚙"
+                android:textColor="@color/oa_silver"
+                android:textSize="18sp" />
+        </LinearLayout>
+
+        <!-- Section Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="10dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.06"
+                android:text="MY GAMES"
+                android:textColor="@color/oa_silver_dim"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/oa_game_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text=""
+                android:textColor="@color/oa_emerald"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Horizontal Scrollable Game Cards -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/oa_games_container"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingEnd="16dp" />
+        </HorizontalScrollView>
+    </LinearLayout>
+
+    <!-- ==================== SCREEN 1: GAME LOBBY ==================== -->
+    <LinearLayout
+        android:id="@+id/oa_screen_lobby"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="16dp">
+
+            <Button
+                android:id="@+id/oa_btn_lobby_back"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:background="@drawable/oa_bg_btn_slate"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="← MY GAMES"
+                android:textAllCaps="false"
+                android:textColor="@color/oa_silver"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/oa_btn_switch_folder"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:background="@drawable/oa_bg_btn_slate"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="SWITCH FOLDER"
+                android:textAllCaps="false"
+                android:textColor="@color/oa_silver_dim"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <!-- Left: Game Cover & Meta -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="18dp"
+                android:layout_weight="1"
+                android:background="@drawable/oa_bg_card"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <ImageView
+                    android:id="@+id/oa_lobby_thumb"
+                    android:layout_width="220dp"
+                    android:layout_height="124dp"
+                    android:background="@color/oa_obsidian"
+                    android:contentDescription="Game Cover"
+                    android:scaleType="centerCrop" />
+
+                <TextView
+                    android:id="@+id/oa_lobby_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:text="Game Title"
+                    android:textColor="@color/oa_silver"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/oa_lobby_file_info"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="ISO • Ready for Ad-Hoc"
+                    android:textColor="@color/oa_silver_dim"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Right: Matchmaking Options -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+
+                <Button
+                    android:id="@+id/oa_btn_public_arena"
+                    android:layout_width="match_parent"
+                    android:layout_height="62dp"
+                    android:background="@drawable/oa_bg_btn_emerald"
+                    android:text="PUBLIC ARENA\nAuto-Connect • Port 10000"
+                    android:textAllCaps="false"
+                    android:textColor="@color/oa_obsidian"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/oa_btn_private_room"
+                    android:layout_width="match_parent"
+                    android:layout_height="62dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/oa_bg_btn_slate"
+                    android:text="PRIVATE ROOM 🔒\nEnter 4-Digit Friend PIN"
+                    android:textAllCaps="false"
+                    android:textColor="@color/oa_silver"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/oa_btn_play_offline"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/oa_bg_btn_slate"
+                    android:text="PLAY OFFLINE (SOLO)"
+                    android:textAllCaps="false"
+                    android:textColor="@color/oa_silver_dim"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ==================== SCREEN 2: CLEAN SETTINGS ==================== -->
+    <LinearLayout
+        android:id="@+id/oa_screen_settings"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="14dp">
+
+            <Button
+                android:id="@+id/oa_btn_settings_back"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:background="@drawable/oa_bg_btn_slate"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="← MY GAMES"
+                android:textAllCaps="false"
+                android:textColor="@color/oa_silver"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:letterSpacing="0.06"
+                android:text="ARENA SETTINGS"
+                android:textColor="@color/oa_silver"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/oa_btn_open_ppsspp_settings"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:background="@drawable/oa_bg_btn_slate"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="FULL PPSSPP SETTINGS"
+                android:textAllCaps="false"
+                android:textColor="@color/oa_silver_dim"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <!-- Controls Card -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/oa_bg_card"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="CONTROLS • Touch Button Size"
+                            android:textColor="@color/oa_silver"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/oa_touch_scale_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="1.22x"
+                            android:textColor="@color/oa_emerald"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/oa_btn_fighting_pro"
+                            android:layout_width="wrap_content"
+                            android:layout_height="32dp"
+                            android:layout_marginStart="12dp"
+                            android:background="@drawable/oa_bg_btn_emerald"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:text="FIGHTING PRO PRESET"
+                            android:textAllCaps="false"
+                            android:textColor="@color/oa_obsidian"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/oa_seek_touch_scale"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:max="80"
+                        android:progress="42" />
+                </LinearLayout>
+
+                <!-- Graphics & Audio Row -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/oa_bg_card"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="GRAPHICS"
+                            android:textColor="@color/oa_silver"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/oa_btn_backend_vulkan"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/oa_bg_btn_emerald"
+                                android:text="Vulkan"
+                                android:textAllCaps="false"
+                                android:textColor="@color/oa_obsidian"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/oa_btn_backend_opengl"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/oa_bg_btn_slate"
+                                android:text="OpenGL"
+                                android:textAllCaps="false"
+                                android:textColor="@color/oa_silver"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/oa_btn_res_1x"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_marginEnd="4dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/oa_bg_btn_slate"
+                                android:text="1x PSP"
+                                android:textAllCaps="false"
+                                android:textColor="@color/oa_silver"
+                                android:textSize="12sp" />
+
+                            <Button
+                                android:id="@+id/oa_btn_res_2x"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_marginEnd="4dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/oa_bg_btn_emerald"
+                                android:text="2x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/oa_obsidian"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/oa_btn_res_3x"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/oa_bg_btn_slate"
+                                android:text="3x"
+                                android:textAllCaps="false"
+                                android:textColor="@color/oa_silver"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/oa_bg_card"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="AUDIO &amp; SERVER 🔒"
+                            android:textColor="@color/oa_silver"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/oa_btn_audio_toggle"
+                            android:layout_width="match_parent"
+                            android:layout_height="34dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/oa_bg_btn_emerald"
+                            android:text="Audio: ON"
+                            android:textAllCaps="false"
+                            android:textColor="@color/oa_obsidian"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/oa_locked_server_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="🔒 Relay: play.onlinearena.org"
+                            android:textColor="@color/oa_emerald"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/oa_edit_nickname"
+                                android:layout_width="0dp"
+                                android:layout_height="36dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/oa_bg_btn_slate"
+                                android:hint="Player Nickname"
+                                android:inputType="textNoSuggestions"
+                                android:maxLength="16"
+                                android:paddingStart="10dp"
+                                android:paddingEnd="10dp"
+                                android:singleLine="true"
+                                android:textColor="@color/oa_silver"
+                                android:textColorHint="@color/oa_silver_dim"
+                                android:textSize="12sp" />
+
+                            <Button
+                                android:id="@+id/oa_btn_save_settings"
+                                android:layout_width="wrap_content"
+                                android:layout_height="36dp"
+                                android:layout_marginStart="8dp"
+                                android:background="@drawable/oa_bg_btn_emerald"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:text="SAVE"
+                                android:textAllCaps="false"
+                                android:textColor="@color/oa_obsidian"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+    </LinearLayout>
+</ViewFlipper>
