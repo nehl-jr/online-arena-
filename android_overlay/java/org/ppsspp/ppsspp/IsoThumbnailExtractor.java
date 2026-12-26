@@ -1,11 +1,11 @@
 package org.ppsspp.ppsspp;
 
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
+import android.util.Base64;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -20,16 +20,16 @@ import java.util.zip.Inflater;
 /**
  * Pure-Java ISO9660 / CISO thumbnail extractor.
  * Extracts PSP_GAME/ICON0.PNG (falling back to PSP_GAME/PIC1.PNG) directly
- * from a content:// Uri and caches it in app cacheDir.
+ * from a content:// Uri, caches it in cacheDir, and returns a base64 data URI.
  */
 public final class IsoThumbnailExtractor {
     private static final int ISO_SECTOR_SIZE = 2048;
 
     private IsoThumbnailExtractor() {}
 
-    public static Bitmap loadOrExtract(Context context, Uri uri, String displayName) {
+    public static String loadOrExtractDataUri(Context context, Uri uri) {
         if (context == null || uri == null) {
-            return null;
+            return "";
         }
         File cacheDir = new File(context.getCacheDir(), "oa_thumbs");
         if (!cacheDir.exists()) {
@@ -37,28 +37,41 @@ public final class IsoThumbnailExtractor {
         }
         String key = Integer.toHexString(uri.toString().hashCode()) + ".png";
         File cached = new File(cacheDir, key);
-        if (cached.isFile() && cached.length() > 0) {
-            Bitmap bmp = BitmapFactory.decodeFile(cached.getAbsolutePath());
-            if (bmp != null) {
-                return bmp;
-            }
-        }
+        byte[] pngBytes = null;
 
-        byte[] pngBytes = extractIconBytes(context, uri, displayName);
-        if (pngBytes == null || pngBytes.length == 0) {
-            return null;
+        if (cached.isFile() && cached.length() > 0) {
+            pngBytes = readFileBytes(cached);
         }
-        Bitmap bmp = BitmapFactory.decodeByteArray(pngBytes, 0, pngBytes.length);
-        if (bmp != null) {
-            try (FileOutputStream fos = new FileOutputStream(cached)) {
-                fos.write(pngBytes);
-            } catch (IOException ignored) {
+        if (pngBytes == null || pngBytes.length == 0) {
+            pngBytes = extractIconBytes(context, uri);
+            if (pngBytes != null && pngBytes.length > 0) {
+                try (FileOutputStream fos = new FileOutputStream(cached)) {
+                    fos.write(pngBytes);
+                } catch (IOException ignored) {
+                }
             }
         }
-        return bmp;
+        if (pngBytes == null || pngBytes.length == 0) {
+            return "";
+        }
+        return "data:image/png;base64," + Base64.encodeToString(pngBytes, Base64.NO_WRAP);
     }
 
-    private static byte[] extractIconBytes(Context context, Uri uri, String displayName) {
+    private static byte[] readFileBytes(File f) {
+        try (FileInputStream fis = new FileInputStream(f);
+             ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int r;
+            while ((r = fis.read(buf)) != -1) {
+                bos.write(buf, 0, r);
+            }
+            return bos.toByteArray();
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static byte[] extractIconBytes(Context context, Uri uri) {
         try (ParcelFileDescriptor pfd = context.getContentResolver().openFileDescriptor(uri, "r")) {
             if (pfd == null) {
                 return null;

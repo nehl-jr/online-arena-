@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no" />
+<title>Online Arena</title>
+<style>
+  :root {
+    --bg: #0B0E11; --card: #141A22; --card2: #1B222C;
+    --border: rgba(226,232,240,0.12); --text: #E2E8F0; --muted: #8B98A9;
+    --green: #10B981; --green-glow: rgba(16,185,129,0.35);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  body {
+    width: 100vw; height: 100vh; overflow: hidden; font-family: system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at 20% 0%, #13221d 0%, var(--bg) 55%), var(--bg);
+    color: var(--text); display: flex; flex-direction: column;
+  }
+  /* TOP BAR */
+  .topbar {
+    height: 58px; padding: 0 22px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); background: rgba(11,14,17,0.85);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .shield {
+    width: 34px; height: 34px; border-radius: 9px; border: 1.5px solid var(--green);
+    background: linear-gradient(135deg, #0d2b22, #0b0e11); color: var(--green);
+    display: grid; place-items: center; font-weight: 900; font-size: 13px; box-shadow: 0 0 14px var(--green-glow);
+  }
+  .brand-title { font-weight: 900; letter-spacing: 1.5px; font-size: 16px; color: var(--green); }
+  .brand-sub { font-size: 9px; letter-spacing: 2px; color: var(--muted); }
+  .server-pill {
+    display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+    border: 1px solid rgba(16,185,129,0.5); background: rgba(16,185,129,0.1);
+    font-size: 11px; font-weight: 700; color: #A7F3D0; box-shadow: 0 0 18px rgba(16,185,129,0.18);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .top-actions { display: flex; align-items: center; gap: 10px; }
+  .btn {
+    border: 1px solid var(--border); background: var(--card2); color: var(--text);
+    padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn-green {
+    background: var(--green); color: #04130d; border-color: var(--green);
+    box-shadow: 0 0 16px var(--green-glow);
+  }
+  .btn:active { transform: scale(0.97); }
+  /* SCREENS */
+  .screen { flex: 1; display: none; padding: 16px 22px; overflow: hidden; }
+  .screen.active { display: flex; flex-direction: column; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .section-title { font-size: 13px; font-weight: 800; letter-spacing: 1.6px; color: var(--text); border-bottom: 2px solid var(--green); padding-bottom: 4px; }
+  /* SCREEN 1: CONSOLE LIBRARY */
+  .carousel {
+    display: flex; gap: 16px; overflow-x: auto; padding: 6px 2px 14px; flex: 1; align-items: center;
+  }
+  .game-card {
+    min-width: 190px; max-width: 190px; height: 205px; border-radius: 16px; overflow: hidden;
+    background: var(--card); border: 1.5px solid var(--border); position: relative;
+    display: flex; flex-direction: column; justify-content: flex-end; transition: 0.15s; flex-shrink: 0;
+  }
+  .game-card.selected {
+    border-color: var(--green); box-shadow: 0 0 22px var(--green-glow); transform: translateY(-4px);
+  }
+  .game-thumb {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.82;
+  }
+  .game-grad {
+    position: absolute; inset: 0; background: linear-gradient(to top, #0B0E11 12%, rgba(11,14,17,0.2) 65%);
+  }
+  .online-badge {
+    position: absolute; top: 10px; right: 10px; padding: 4px 8px; border-radius: 999px;
+    background: rgba(11,14,17,0.85); border: 1px solid var(--green); color: #6EE7B7;
+    font-size: 10px; font-weight: 800; display: flex; align-items: center; gap: 5px;
+  }
+  .game-meta { position: relative; z-index: 2; padding: 12px; }
+  .game-name { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game-size { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .bottom-strip {
+    height: 52px; border-radius: 14px; border: 1px solid rgba(16,185,129,0.4);
+    background: rgba(20,26,34,0.9); padding: 0 16px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  /* SCREEN 2: PER-GAME LOBBY */
+  .lobby-grid { flex: 1; display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; min-height: 0; }
+  .hero-panel, .rooms-panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px;
+    display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+  }
+  .hero-top { display: flex; gap: 14px; align-items: center; }
+  .hero-img { width: 128px; height: 74px; border-radius: 10px; object-fit: cover; border: 1px solid var(--green); background: #0B0E11; }
+  .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .big-btn {
+    padding: 13px 10px; border-radius: 12px; font-size: 12px; font-weight: 800; text-align: center;
+    border: 1px solid var(--border); background: var(--card2); color: var(--text);
+  }
+  .big-btn.primary { background: var(--green); color: #04130d; border-color: var(--green); box-shadow: 0 0 18px var(--green-glow); }
+  .room-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+  .room-item {
+    display: flex; align-items: center; justify-content: space-between; padding: 10px 12px;
+    border-radius: 10px; background: var(--card2); border: 1px solid var(--border); font-size: 12px;
+  }
+  .guide-tip {
+    font-size: 11px; color: #A7F3D0; background: rgba(16,185,129,0.1);
+    border: 1px solid rgba(16,185,129,0.35); border-radius: 10px; padding: 8px 10px;
+  }
+  /* SCREEN 3: SETTINGS */
+  .settings-grid { flex: 1; display: grid; grid-template-columns: 185px 1fr; gap: 14px; min-height: 0; }
+  .tabs { display: flex; flex-direction: column; gap: 8px; }
+  .tab {
+    padding: 11px 14px; border-radius: 10px; background: var(--card); border: 1px solid var(--border);
+    font-size: 12px; font-weight: 700; color: var(--muted); text-align: left;
+  }
+  .tab.active { border-color: var(--green); color: var(--text); background: rgba(16,185,129,0.12); }
+  .settings-body {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px;
+    display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  input[type="text"], select {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 12px; font-size: 13px;
+  }
+  input[type="range"] { accent-color: var(--green); width: 100%; }
+  .empty { flex: 1; display: grid; place-items: center; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div class="shield">OA</div>
+      <div><div class="brand-title">ONLINE ARENA</div><div class="brand-sub">HANDHELD LAUNCHER</div></div>
+    </div>
+    <div class="server-pill"><span class="dot"></span><span id="srvText">🔒 INDIA SERVER • Checking...</span></div>
+    <div class="top-actions">
+      <button class="btn btn-green" onclick="ArenaNative.addFolder()">+ ADD FOLDER</button>
+      <button class="btn" onclick="openSettings()">⚙ SETTINGS</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 1: MY GAMES -->
+  <div id="scrHome" class="screen active">
+    <div class="section-head">
+      <div class="section-title">MY GAMES</div>
+      <div id="gameCount" style="font-size:11px;color:var(--muted)">0 GAMES</div>
+    </div>
+    <div id="carousel" class="carousel"></div>
+    <div class="bottom-strip">
+      <div id="stripInfo" style="font-size:12px;color:var(--muted)">Select a game or tap + ADD FOLDER to load your PSP ISO files.</div>
+      <button id="openLobbyBtn" class="btn btn-green" onclick="openSelectedLobby()" style="display:none">OPEN LOBBY →</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: PER-GAME LOBBY -->
+  <div id="scrLobby" class="screen">
+    <div class="section-head">
+      <button class="btn" onclick="showScreen('scrHome')">← MY GAMES</button>
+      <div class="section-title" id="lobbyTitle">GAME LOBBY</div>
+      <button class="btn" onclick="ArenaNative.addFolder()">SWITCH FOLDER</button>
+    </div>
+    <div class="lobby-grid">
+      <div class="hero-panel">
+        <div class="hero-top">
+          <img id="lobbyThumb" class="hero-img" src="" />
+          <div>
+            <div id="lobbyName" style="font-size:18px;font-weight:900"></div>
+            <div id="lobbyMeta" style="font-size:11px;color:var(--muted);margin-top:4px"></div>
+          </div>
+        </div>
+        <div class="guide-tip">
+          <b>How Online Fight Connects:</b> Tap <b>HOST ROOM</b> or <b>JOIN ARENA</b> below → game opens directly → go to <b>Network / Ad-Hoc Lobby</b> inside the game to Host or Join your opponent!
+        </div>
+        <div class="action-row">
+          <button class="big-btn primary" onclick="launch('host')">⚡ HOST ROOM (PUBLIC)</button>
+          <button class="big-btn" style="border-color:var(--green);color:#6EE7B7" onclick="launch('join')">🎮 JOIN ARENA</button>
+          <button class="big-btn" onclick="launchPrivate()">🔒 PRIVATE ROOM (PIN)</button>
+          <button class="big-btn" onclick="launch('offline')">PLAY OFFLINE</button>
+        </div>
+      </div>
+      <div class="rooms-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <b style="font-size:13px;letter-spacing:1px">LIVE SERVER STATUS</b>
+          <span style="font-size:11px;color:var(--green)" id="lobbyOnlineBadge">● READY</span>
+        </div>
+        <div id="roomList" class="room-list"></div>
+        <button class="btn btn-green" onclick="refreshServer()">↻ REFRESH SERVER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: SETTINGS -->
+  <div id="scrSettings" class="screen">
+    <div class="section-head">
+      <button class="btn" onclick="showScreen('scrHome')">← BACK</button>
+      <div class="section-title">ONLINE ARENA SETTINGS</div>
+      <button class="btn btn-green" onclick="saveAllSettings()">✓ SAVE</button>
+    </div>
+    <div class="settings-grid">
+      <div class="tabs">
+        <button class="tab active" onclick="setTab('controls',this)">🎮 CONTROLS</button>
+        <button class="tab" onclick="setTab('graphics',this)">🖥 GRAPHICS</button>
+        <button class="tab" onclick="setTab('server',this)">🔒 ONLINE SERVER</button>
+      </div>
+      <div class="settings-body">
+        <div id="tab-controls">
+          <div class="field">
+            <label>Touch Button Size: <b id="scaleVal">125%</b></label>
+            <input id="touchScale" type="range" min="80" max="160" value="125" oninput="document.getElementById('scaleVal').textContent=this.value+'%'" />
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label>Touch Opacity: <b id="opVal">75%</b></label>
+            <input id="touchOpacity" type="range" min="25" max="100" value="75" oninput="document.getElementById('opVal').textContent=this.value+'%'" />
+          </div>
+        </div>
+        <div id="tab-graphics" style="display:none">
+          <div class="field">
+            <label>Graphics Backend</label>
+            <select id="gfxBackend"><option value="3">Vulkan (Recommended • 60 FPS)</option><option value="0">OpenGL</option></select>
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label>Resolution</label>
+            <select id="gfxRes"><option value="1">1x PSP (Fastest)</option><option value="2" selected>2x HD (Recommended)</option><option value="3">3x Full HD</option></select>
+          </div>
+        </div>
+        <div id="tab-server" style="display:none">
+          <div class="field">
+            <label>Your Player Nickname</label>
+            <input id="nickInput" type="text" placeholder="Enter your gamer tag" />
+          </div>
+          <div class="guide-tip" style="margin-top:12px">
+            🔒 <b>Locked Server:</b> <span id="lockedHost"></span> • Port 10000 • Relay Auto<br/>
+            Anti-Desync Active: Cheats OFF, Rewind OFF.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  let games = [], selectedIdx = 0, serverHost = "";
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+  function setTab(name, el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    ['controls','graphics','server'].forEach(k => document.getElementById('tab-'+k).style.display = k===name ? 'block' : 'none');
+  }
+  function renderGames() {
+    const c = document.getElementById('carousel');
+    document.getElementById('gameCount').textContent = games.length + (games.length === 1 ? ' GAME' : ' GAMES');
+    if (!games.length) {
+      c.innerHTML = '<div class="empty"><div><b style="font-size:16px;color:var(--text)">No PSP Games Found Yet</b><br/><br/>Tap <b>+ ADD FOLDER</b> at top right and select your PSP_Games folder.</div></div>';
+      document.getElementById('openLobbyBtn').style.display = 'none';
+      return;
+    }
+    c.innerHTML = games.map((g, i) => `
+      <div class="game-card ${i===selectedIdx?'selected':''}" onclick="selectGame(${i})">
+        ${g.thumb ? `<img class="game-thumb" src="${g.thumb}"/>` : ''}
+        <div class="game-grad"></div>
+        <div class="online-badge"><span class="dot"></span>READY</div>
+        <div class="game-meta">
+          <div class="game-name">${g.name}</div>
+          <div class="game-size">${g.ext} • ${g.size}</div>
+        </div>
+      </div>`).join('');
+    const sel = games[selectedIdx];
+    document.getElementById('stripInfo').innerHTML = `<b>${sel.name}</b> • ${sel.ext} (${sel.size}) • Tap to enter Online Lobby`;
+    document.getElementById('openLobbyBtn').style.display = 'inline-block';
+  }
+  function selectGame(i) {
+    if (selectedIdx === i) { openSelectedLobby(); return; }
+    selectedIdx = i; renderGames();
+  }
+  function openSelectedLobby() {
+    const g = games[selectedIdx]; if (!g) return;
+    document.getElementById('lobbyTitle').textContent = g.name.toUpperCase();
+    document.getElementById('lobbyName').textContent = g.name;
+    document.getElementById('lobbyMeta').textContent = `${g.ext} • ${g.size} • Relay: ${serverHost}`;
+    document.getElementById('lobbyThumb').src = g.thumb || '';
+    showScreen('scrLobby');
+    refreshServer();
+  }
+  function launch(mode) {
+    const g = games[selectedIdx]; if (!g) return;
+    ArenaNative.launchGame(g.uri, mode, 0);
+  }
+  function launchPrivate() {
+    const g = games[selectedIdx]; if (!g) return;
+    const pinStr = prompt("Enter 4-Digit Friend Room PIN (both friends enter same PIN):", "1234");
+    if (!pinStr) return;
+    const pin = parseInt(pinStr.replace(/\D/g,''), 10);
+    if (isNaN(pin) || pin < 1 || pin > 9999) { alert("Please enter a valid 4-digit PIN (1000-9999)."); return; }
+    ArenaNative.launchGame(g.uri, 'private', pin);
+  }
+  function openSettings() {
+    try {
+      const s = JSON.parse(ArenaNative.getSettingsJson());
+      document.getElementById('nickInput').value = s.nickname || 'Fighter';
+      document.getElementById('touchScale').value = s.touchScale || 125;
+      document.getElementById('scaleVal').textContent = (s.touchScale || 125) + '%';
+      document.getElementById('touchOpacity').value = s.touchOpacity || 75;
+      document.getElementById('opVal').textContent = (s.touchOpacity || 75) + '%';
+      document.getElementById('gfxBackend').value = String(s.backend ?? 3);
+      document.getElementById('gfxRes').value = String(s.resolution ?? 2);
+      document.getElementById('lockedHost').textContent = s.serverHost || serverHost;
+    } catch(e) {}
+    showScreen('scrSettings');
+  }
+  function saveAllSettings() {
+    ArenaNative.saveSettings(JSON.stringify({
+      nickname: document.getElementById('nickInput').value.trim() || 'Fighter',
+      touchScale: parseInt(document.getElementById('touchScale').value, 10),
+      touchOpacity: parseInt(document.getElementById('touchOpacity').value, 10),
+      backend: parseInt(document.getElementById('gfxBackend').value, 10),
+      resolution: parseInt(document.getElementById('gfxRes').value, 10)
+    }));
+    showScreen('scrHome');
+  }
+  function refreshServer() {
+    document.getElementById('roomList').innerHTML = '<div class="room-item">Checking live server...</div>';
+    ArenaNative.checkServerAsync();
+  }
+  window.onGamesLoaded = function(jsonStr) { games = JSON.parse(jsonStr || '[]'); if (selectedIdx >= games.length) selectedIdx = 0; renderGames(); };
+  window.onServerStatus = function(jsonStr) {
+    const st = JSON.parse(jsonStr || '{}');
+    serverHost = st.host || serverHost;
+    const pingText = st.online ? `🔒 INDIA SERVER • ${st.pingMs}ms • ${st.players || 0} ONLINE` : `🔒 ${serverHost} • Offline`;
+    document.getElementById('srvText').textContent = pingText;
+    document.getElementById('lobbyOnlineBadge').textContent = st.online ? `● ${st.pingMs}ms • ONLINE` : '● CHECKING';
+    const rl = document.getElementById('roomList');
+    if (st.rooms && st.rooms.length) {
+      rl.innerHTML = st.rooms.map(r => `<div class="room-item"><div><b>${r.name}</b><div style="font-size:10px;color:var(--muted)">${r.game || 'Ad-Hoc Room'} • ${r.players} players</div></div><button class="btn btn-green" onclick="launch('join')">JOIN</button></div>`).join('');
+    } else {
+      rl.innerHTML = `<div class="room-item"><div><b>India Public Arena (${serverHost})</b><div style="font-size:10px;color:var(--muted)">Ping: ${st.pingMs || '--'}ms • Ready for Host or Join</div></div><button class="btn btn-green" onclick="launch('host')">HOST</button></div>`;
+    }
+  };
+  window.onload = function() { ArenaNative.initUi(); };
+</script>
+</body>
+</html>

@@ -1,40 +1,39 @@
 package org.ppsspp.ppsspp;
 
+import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
-import android.text.InputFilter;
-import android.text.InputType;
-import android.text.TextUtils;
-import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.Button;
+import android.webkit.JavascriptInterface;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
 import android.widget.EditText;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.SeekBar;
-import android.widget.TextView;
-import android.widget.Toast;
-import android.widget.ViewFlipper;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.documentfile.provider.DocumentFile;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -49,45 +48,19 @@ import java.util.concurrent.Executors;
 
 public class OnlineArenaHomeActivity extends AppCompatActivity {
     public static final String LOCKED_SERVER_HOST = "__OA_SERVER_HOST__";
+    private static final int RELAY_PORT = 27312;
 
     private static final String PREFS_NAME = "online_arena_prefs";
     private static final String KEY_TREE_URIS = "tree_uris";
     private static final String KEY_NICKNAME = "nickname";
-    private static final String KEY_TOUCH_SCALE = "touch_scale";
-    private static final String KEY_GPU_BACKEND = "gpu_backend";
-    private static final String KEY_RESOLUTION = "internal_res";
-    private static final String KEY_SOUND_ENABLED = "sound_enabled";
+    private static final String KEY_TOUCH_SCALE = "touch_scale_pct";
+    private static final String KEY_TOUCH_OPACITY = "touch_opacity_pct";
+    private static final String KEY_BACKEND = "gfx_backend";
+    private static final String KEY_RESOLUTION = "gfx_resolution";
 
-    private ViewFlipper viewFlipper;
-    private LinearLayout gamesContainer;
-    private TextView gameCountText;
-    private TextView serverPill;
-
-    // Lobby views
-    private ImageView lobbyThumb;
-    private TextView lobbyTitle;
-    private TextView lobbyFileInfo;
-
-    // Settings views
-    private SeekBar seekTouchScale;
-    private TextView touchScaleLabel;
-    private Button btnVulkan;
-    private Button btnOpengl;
-    private Button btnRes1x;
-    private Button btnRes2x;
-    private Button btnRes3x;
-    private Button btnAudioToggle;
-    private TextView lockedServerText;
-    private EditText editNickname;
-
-    private final ExecutorService executor = Executors.newFixedThreadPool(2);
+    private WebView webView;
     private SharedPreferences prefs;
-    private GameEntry selectedGame;
-
-    private float touchScale = 1.22f;
-    private String gpuBackend = "VULKAN";
-    private int resolutionScale = 2;
-    private boolean soundEnabled = true;
+    private final ExecutorService executor = Executors.newFixedThreadPool(3);
 
     private final ActivityResultLauncher<Uri> folderPickerLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), uri -> {
@@ -102,24 +75,65 @@ public class OnlineArenaHomeActivity extends AppCompatActivity {
                         }
                     }
                     saveTreeUri(uri);
-                    scanGames();
+                    scanGamesAsync();
                 }
             });
 
+    @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_online_arena_home);
-
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        touchScale = prefs.getFloat(KEY_TOUCH_SCALE, 1.22f);
-        gpuBackend = prefs.getString(KEY_GPU_BACKEND, "VULKAN");
-        resolutionScale = prefs.getInt(KEY_RESOLUTION, 2);
-        soundEnabled = prefs.getBoolean(KEY_SOUND_ENABLED, true);
 
-        bindViews();
-        loadSettingsUi();
-        scanGames();
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.parseColor("#0B0E11"));
+        setContentView(webView);
+        applyImmersiveFullscreen();
+
+        WebSettings ws = webView.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setAllowFileAccess(true);
+        ws.setMediaPlaybackRequiresUserGesture(false);
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(OnlineArenaHomeActivity.this)
+                        .setTitle("Online Arena")
+                        .setMessage(message)
+                        .setPositiveButton("OK", (d, w) -> result.confirm())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsPrompt(WebView view, String url, String message, String defaultValue, JsPromptResult result) {
+                EditText input = new EditText(OnlineArenaHomeActivity.this);
+                input.setText(defaultValue);
+                new AlertDialog.Builder(OnlineArenaHomeActivity.this)
+                        .setTitle("Online Arena")
+                        .setMessage(message)
+                        .setView(input)
+                        .setPositiveButton("OK", (d, w) -> result.confirm(input.getText().toString()))
+                        .setNegativeButton("Cancel", (d, w) -> result.cancel())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show();
+                return true;
+            }
+        });
+
+        webView.addJavascriptInterface(new ArenaBridge(), "ArenaNative");
+        webView.loadUrl("file:///android_asset/arena_ui/index.html");
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            applyImmersiveFullscreen();
+        }
     }
 
     @Override
@@ -128,154 +142,15 @@ public class OnlineArenaHomeActivity extends AppCompatActivity {
         executor.shutdownNow();
     }
 
-    @Override
-    public void onBackPressed() {
-        if (viewFlipper.getDisplayedChild() != 0) {
-            viewFlipper.setDisplayedChild(0);
-            return;
-        }
-        super.onBackPressed();
-    }
-
-    private void bindViews() {
-        viewFlipper = findViewById(R.id.oa_view_flipper);
-        gamesContainer = findViewById(R.id.oa_games_container);
-        gameCountText = findViewById(R.id.oa_game_count);
-        serverPill = findViewById(R.id.oa_server_pill);
-
-        lobbyThumb = findViewById(R.id.oa_lobby_thumb);
-        lobbyTitle = findViewById(R.id.oa_lobby_title);
-        lobbyFileInfo = findViewById(R.id.oa_lobby_file_info);
-
-        seekTouchScale = findViewById(R.id.oa_seek_touch_scale);
-        touchScaleLabel = findViewById(R.id.oa_touch_scale_label);
-        btnVulkan = findViewById(R.id.oa_btn_backend_vulkan);
-        btnOpengl = findViewById(R.id.oa_btn_backend_opengl);
-        btnRes1x = findViewById(R.id.oa_btn_res_1x);
-        btnRes2x = findViewById(R.id.oa_btn_res_2x);
-        btnRes3x = findViewById(R.id.oa_btn_res_3x);
-        btnAudioToggle = findViewById(R.id.oa_btn_audio_toggle);
-        lockedServerText = findViewById(R.id.oa_locked_server_text);
-        editNickname = findViewById(R.id.oa_edit_nickname);
-
-        serverPill.setText("🔒 INDIA SERVER");
-        lockedServerText.setText("🔒 Relay: " + LOCKED_SERVER_HOST);
-
-        findViewById(R.id.oa_btn_add_folder).setOnClickListener(v -> folderPickerLauncher.launch(null));
-        findViewById(R.id.oa_btn_switch_folder).setOnClickListener(v -> folderPickerLauncher.launch(null));
-        findViewById(R.id.oa_btn_settings).setOnClickListener(v -> {
-            loadSettingsUi();
-            viewFlipper.setDisplayedChild(2);
-        });
-        findViewById(R.id.oa_btn_lobby_back).setOnClickListener(v -> viewFlipper.setDisplayedChild(0));
-        findViewById(R.id.oa_btn_settings_back).setOnClickListener(v -> viewFlipper.setDisplayedChild(0));
-
-        findViewById(R.id.oa_btn_public_arena).setOnClickListener(v -> {
-            if (selectedGame != null) {
-                launchGame(selectedGame, true, 10000);
-            }
-        });
-        findViewById(R.id.oa_btn_private_room).setOnClickListener(v -> {
-            if (selectedGame != null) {
-                promptPrivateRoomPin(selectedGame);
-            }
-        });
-        findViewById(R.id.oa_btn_play_offline).setOnClickListener(v -> {
-            if (selectedGame != null) {
-                launchGame(selectedGame, false, 10000);
-            }
-        });
-
-        findViewById(R.id.oa_btn_fighting_pro).setOnClickListener(v -> {
-            touchScale = 1.32f;
-            seekTouchScale.setProgress(Math.round((touchScale - 0.80f) * 100f));
-            touchScaleLabel.setText(String.format(Locale.US, "%.2fx", touchScale));
-            saveSettingsToPrefsAndIni();
-            Toast.makeText(this, "Fighting Pro touch preset applied (1.32x)", Toast.LENGTH_SHORT).show();
-        });
-
-        seekTouchScale.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                touchScale = 0.80f + (progress / 100.0f);
-                touchScaleLabel.setText(String.format(Locale.US, "%.2fx", touchScale));
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-                saveSettingsToPrefsAndIni();
-            }
-        });
-
-        btnVulkan.setOnClickListener(v -> {
-            gpuBackend = "VULKAN";
-            updateSettingsButtons();
-            saveSettingsToPrefsAndIni();
-        });
-        btnOpengl.setOnClickListener(v -> {
-            gpuBackend = "OPENGL";
-            updateSettingsButtons();
-            saveSettingsToPrefsAndIni();
-        });
-        btnRes1x.setOnClickListener(v -> {
-            resolutionScale = 1;
-            updateSettingsButtons();
-            saveSettingsToPrefsAndIni();
-        });
-        btnRes2x.setOnClickListener(v -> {
-            resolutionScale = 2;
-            updateSettingsButtons();
-            saveSettingsToPrefsAndIni();
-        });
-        btnRes3x.setOnClickListener(v -> {
-            resolutionScale = 3;
-            updateSettingsButtons();
-            saveSettingsToPrefsAndIni();
-        });
-        btnAudioToggle.setOnClickListener(v -> {
-            soundEnabled = !soundEnabled;
-            updateSettingsButtons();
-            saveSettingsToPrefsAndIni();
-        });
-        findViewById(R.id.oa_btn_save_settings).setOnClickListener(v -> {
-            saveSettingsToPrefsAndIni();
-            Toast.makeText(this, "Arena settings saved", Toast.LENGTH_SHORT).show();
-        });
-        findViewById(R.id.oa_btn_open_ppsspp_settings).setOnClickListener(v -> {
-            saveSettingsToPrefsAndIni();
-            startActivity(new Intent(this, PpssppActivity.class));
-        });
-    }
-
-    private void loadSettingsUi() {
-        int progress = Math.max(0, Math.min(80, Math.round((touchScale - 0.80f) * 100f)));
-        seekTouchScale.setProgress(progress);
-        touchScaleLabel.setText(String.format(Locale.US, "%.2fx", touchScale));
-        editNickname.setText(prefs.getString(KEY_NICKNAME, "Player"));
-        updateSettingsButtons();
-    }
-
-    private void updateSettingsButtons() {
-        styleToggle(btnVulkan, "VULKAN".equals(gpuBackend));
-        styleToggle(btnOpengl, "OPENGL".equals(gpuBackend));
-        styleToggle(btnRes1x, resolutionScale == 1);
-        styleToggle(btnRes2x, resolutionScale == 2);
-        styleToggle(btnRes3x, resolutionScale == 3);
-        btnAudioToggle.setText(soundEnabled ? "Audio: ON" : "Audio: OFF");
-        styleToggle(btnAudioToggle, soundEnabled);
-    }
-
-    private void styleToggle(Button btn, boolean active) {
-        if (active) {
-            btn.setBackgroundResource(R.drawable.oa_bg_btn_emerald);
-            btn.setTextColor(ContextCompat.getColor(this, R.color.oa_obsidian));
-        } else {
-            btn.setBackgroundResource(R.drawable.oa_bg_btn_slate);
-            btn.setTextColor(ContextCompat.getColor(this, R.color.oa_silver));
-        }
+    private void applyImmersiveFullscreen() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        );
     }
 
     private void saveTreeUri(Uri uri) {
@@ -284,31 +159,41 @@ public class OnlineArenaHomeActivity extends AppCompatActivity {
         prefs.edit().putStringSet(KEY_TREE_URIS, set).apply();
     }
 
-    private void scanGames() {
+    private void scanGamesAsync() {
         Set<String> uriStrings = new LinkedHashSet<>(prefs.getStringSet(KEY_TREE_URIS, Collections.emptySet()));
-        if (uriStrings.isEmpty()) {
-            renderEmptyLibrary();
-            return;
-        }
-        gameCountText.setText("Scanning...");
         executor.execute(() -> {
-            List<GameEntry> found = new ArrayList<>();
-            for (String s : uriStrings) {
-                try {
-                    Uri treeUri = Uri.parse(s);
-                    DocumentFile root = DocumentFile.fromTreeUri(this, treeUri);
-                    if (root != null && root.isDirectory()) {
-                        scanDirectory(root, found, 0);
+            JSONArray arr = new JSONArray();
+            if (!uriStrings.isEmpty()) {
+                List<GameItem> found = new ArrayList<>();
+                for (String s : uriStrings) {
+                    try {
+                        DocumentFile root = DocumentFile.fromTreeUri(this, Uri.parse(s));
+                        if (root != null && root.isDirectory()) {
+                            scanDirectory(root, found, 0);
+                        }
+                    } catch (Exception ignored) {
                     }
-                } catch (Exception ignored) {
+                }
+                Collections.sort(found, (a, b) -> a.name.compareToIgnoreCase(b.name));
+                for (GameItem g : found) {
+                    try {
+                        JSONObject obj = new JSONObject();
+                        obj.put("name", g.name);
+                        obj.put("ext", g.ext);
+                        obj.put("size", formatSize(g.sizeBytes));
+                        obj.put("uri", g.uri.toString());
+                        obj.put("thumb", IsoThumbnailExtractor.loadOrExtractDataUri(this, g.uri));
+                        arr.put(obj);
+                    } catch (Exception ignored) {
+                    }
                 }
             }
-            Collections.sort(found, (a, b) -> a.title.compareToIgnoreCase(b.title));
-            runOnUiThread(() -> renderGameCards(found));
+            String payload = arr.toString();
+            runOnUiThread(() -> evalJs("window.onGamesLoaded(" + JSONObject.quote(payload) + ");"));
         });
     }
 
-    private void scanDirectory(DocumentFile dir, List<GameEntry> out, int depth) {
+    private void scanDirectory(DocumentFile dir, List<GameItem> out, int depth) {
         if (depth > 2 || out.size() >= 64) {
             return;
         }
@@ -320,197 +205,112 @@ public class OnlineArenaHomeActivity extends AppCompatActivity {
             if (f.isDirectory()) {
                 scanDirectory(f, out, depth + 1);
             } else {
-                String name = f.getName();
-                if (name == null) {
+                String fname = f.getName();
+                if (fname == null) {
                     continue;
                 }
-                String lower = name.toLowerCase(Locale.US);
+                String lower = fname.toLowerCase(Locale.US);
                 if (lower.endsWith(".iso") || lower.endsWith(".cso")) {
-                    String title = name.substring(0, name.length() - 4).replace('_', ' ');
+                    String title = fname.substring(0, fname.length() - 4).replace('_', ' ');
                     String ext = lower.endsWith(".cso") ? "CSO" : "ISO";
-                    out.add(new GameEntry(f.getUri(), title, name, ext, f.length()));
+                    out.add(new GameItem(f.getUri(), title, ext, f.length()));
                 }
             }
         }
     }
 
-    private void renderEmptyLibrary() {
-        gamesContainer.removeAllViews();
-        gameCountText.setText("No folders added");
+    private void checkServerStatusAsync() {
+        executor.execute(() -> {
+            JSONObject status = new JSONObject();
+            boolean online = false;
+            long pingMs = -1;
+            int players = 0;
+            JSONArray rooms = new JSONArray();
 
-        LinearLayout emptyCard = new LinearLayout(this);
-        emptyCard.setOrientation(LinearLayout.VERTICAL);
-        emptyCard.setGravity(Gravity.CENTER);
-        emptyCard.setBackgroundResource(R.drawable.oa_bg_card);
-        emptyCard.setPadding(dp(28), dp(24), dp(28), dp(24));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(340), dp(190));
-        emptyCard.setLayoutParams(lp);
+            long start = System.currentTimeMillis();
+            try (Socket sock = new Socket()) {
+                sock.connect(new InetSocketAddress(LOCKED_SERVER_HOST, RELAY_PORT), 2500);
+                pingMs = Math.max(1, System.currentTimeMillis() - start);
+                online = true;
+            } catch (Exception ignored) {
+            }
 
-        TextView title = new TextView(this);
-        title.setText("Add Your PSP Games Folder");
-        title.setTextColor(ContextCompat.getColor(this, R.color.oa_silver));
-        title.setTextSize(17);
-        title.setTypeface(null, Typeface.BOLD);
-        emptyCard.addView(title);
-
-        TextView sub = new TextView(this);
-        sub.setText("Tap + ADD FOLDER above to scan your .ISO or .CSO backups.\nCovers are extracted automatically.");
-        sub.setTextColor(ContextCompat.getColor(this, R.color.oa_silver_dim));
-        sub.setTextSize(13);
-        sub.setGravity(Gravity.CENTER);
-        sub.setPadding(0, dp(8), 0, dp(14));
-        emptyCard.addView(sub);
-
-        Button pickBtn = new Button(this);
-        pickBtn.setText("+ ADD FOLDER");
-        pickBtn.setTextColor(ContextCompat.getColor(this, R.color.oa_obsidian));
-        pickBtn.setBackgroundResource(R.drawable.oa_bg_btn_emerald);
-        pickBtn.setTypeface(null, Typeface.BOLD);
-        pickBtn.setPadding(dp(18), 0, dp(18), 0);
-        pickBtn.setOnClickListener(v -> folderPickerLauncher.launch(null));
-        emptyCard.addView(pickBtn);
-
-        gamesContainer.addView(emptyCard);
-    }
-
-    private void renderGameCards(List<GameEntry> games) {
-        gamesContainer.removeAllViews();
-        if (games.isEmpty()) {
-            renderEmptyLibrary();
-            return;
-        }
-        gameCountText.setText(games.size() + (games.size() == 1 ? " GAME" : " GAMES"));
-
-        for (GameEntry game : games) {
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackgroundResource(R.drawable.oa_bg_card);
-            card.setPadding(dp(12), dp(12), dp(12), dp(12));
-            LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(dp(210), dp(215));
-            cardLp.setMarginEnd(dp(14));
-            card.setLayoutParams(cardLp);
-
-            ImageView thumb = new ImageView(this);
-            thumb.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(112)));
-            thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            thumb.setBackgroundColor(ContextCompat.getColor(this, R.color.oa_obsidian));
-            card.addView(thumb);
-
-            TextView fallback = new TextView(this);
-            fallback.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(112)));
-            fallback.setGravity(Gravity.CENTER);
-            fallback.setText("OA • " + game.ext);
-            fallback.setTextColor(ContextCompat.getColor(this, R.color.oa_emerald));
-            fallback.setTextSize(16);
-            fallback.setTypeface(null, Typeface.BOLD);
-            fallback.setBackgroundColor(ContextCompat.getColor(this, R.color.oa_obsidian));
-            fallback.setVisibility(View.VISIBLE);
-            thumb.setVisibility(View.GONE);
-            card.addView(fallback);
-
-            TextView titleView = new TextView(this);
-            titleView.setText(game.title);
-            titleView.setTextColor(ContextCompat.getColor(this, R.color.oa_silver));
-            titleView.setTextSize(14);
-            titleView.setTypeface(null, Typeface.BOLD);
-            titleView.setMaxLines(2);
-            titleView.setEllipsize(TextUtils.TruncateAt.END);
-            titleView.setPadding(0, dp(10), 0, dp(4));
-            card.addView(titleView);
-
-            TextView metaView = new TextView(this);
-            metaView.setText(game.ext + " • " + formatSize(game.sizeBytes));
-            metaView.setTextColor(ContextCompat.getColor(this, R.color.oa_emerald));
-            metaView.setTextSize(11);
-            metaView.setTypeface(null, Typeface.BOLD);
-            card.addView(metaView);
-
-            card.setOnClickListener(v -> openGameLobby(game));
-            gamesContainer.addView(card);
-
-            executor.execute(() -> {
-                Bitmap bmp = IsoThumbnailExtractor.loadOrExtract(this, game.uri, game.fileName);
-                if (bmp != null) {
-                    game.thumbnail = bmp;
-                    runOnUiThread(() -> {
-                        thumb.setImageBitmap(bmp);
-                        thumb.setVisibility(View.VISIBLE);
-                        fallback.setVisibility(View.GONE);
-                        if (selectedGame == game) {
-                            lobbyThumb.setImageBitmap(bmp);
+            if (online) {
+                for (int port : new int[]{8888, 8080}) {
+                    HttpURLConnection conn = null;
+                    try {
+                        URL url = new URL("http://" + LOCKED_SERVER_HOST + ":" + port + "/data.json");
+                        conn = (HttpURLConnection) url.openConnection();
+                        conn.setConnectTimeout(1500);
+                        conn.setReadTimeout(1500);
+                        if (conn.getResponseCode() == 200) {
+                            StringBuilder sb = new StringBuilder();
+                            try (BufferedReader br = new BufferedReader(
+                                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                                String line;
+                                while ((line = br.readLine()) != null) {
+                                    sb.append(line);
+                                }
+                            }
+                            JSONObject data = new JSONObject(sb.toString());
+                            JSONArray games = data.optJSONArray("games");
+                            if (games != null) {
+                                for (int i = 0; i < games.length(); i++) {
+                                    JSONObject gameObj = games.optJSONObject(i);
+                                    if (gameObj == null) continue;
+                                    String gameName = gameObj.optString("name", "Ad-Hoc Game");
+                                    int uc = Integer.parseInt(gameObj.optString("usercount", "0"));
+                                    players += uc;
+                                    JSONArray groups = gameObj.optJSONArray("groups");
+                                    if (groups != null) {
+                                        for (int j = 0; j < groups.length(); j++) {
+                                            JSONObject grp = groups.optJSONObject(j);
+                                            if (grp == null) continue;
+                                            JSONObject room = new JSONObject();
+                                            String rName = grp.optString("name", "");
+                                            room.put("name", rName.isEmpty() ? "Public Room" : rName);
+                                            room.put("game", gameName);
+                                            room.put("players", grp.optString("usercount", "1"));
+                                            rooms.put(room);
+                                        }
+                                    }
+                                }
+                            }
+                            break;
                         }
-                    });
-                }
-            });
-        }
-    }
-
-    private void openGameLobby(GameEntry game) {
-        selectedGame = game;
-        lobbyTitle.setText(game.title);
-        lobbyFileInfo.setText(game.ext + " • " + formatSize(game.sizeBytes) + " • Relay: " + LOCKED_SERVER_HOST);
-        if (game.thumbnail != null) {
-            lobbyThumb.setImageBitmap(game.thumbnail);
-        } else {
-            lobbyThumb.setImageDrawable(null);
-        }
-        viewFlipper.setDisplayedChild(1);
-    }
-
-    private void promptPrivateRoomPin(GameEntry game) {
-        EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
-        input.setHint("4-digit PIN (e.g. 4281)");
-        input.setTextColor(Color.WHITE);
-        input.setHintTextColor(Color.GRAY);
-
-        new AlertDialog.Builder(this)
-                .setTitle("Private Room 🔒")
-                .setMessage("Enter a 4-digit Friend PIN. Players with the same PIN join the same private port offset (10000 + PIN).")
-                .setView(input)
-                .setPositiveButton("JOIN ROOM", (dialog, which) -> {
-                    String pinStr = input.getText().toString().trim();
-                    if (pinStr.length() != 4) {
-                        Toast.makeText(this, "Enter a valid 4-digit PIN", Toast.LENGTH_SHORT).show();
-                        return;
+                    } catch (Exception ignored) {
+                    } finally {
+                        if (conn != null) conn.disconnect();
                     }
-                    int pin = Integer.parseInt(pinStr);
-                    launchGame(game, true, 10000 + pin);
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                }
+            }
+
+            try {
+                status.put("online", online);
+                status.put("host", LOCKED_SERVER_HOST);
+                status.put("pingMs", pingMs > 0 ? pingMs : 0);
+                status.put("players", players);
+                status.put("rooms", rooms);
+            } catch (Exception ignored) {
+            }
+
+            String payload = status.toString();
+            runOnUiThread(() -> evalJs("window.onServerStatus(" + JSONObject.quote(payload) + ");"));
+        });
     }
 
-    private void launchGame(GameEntry game, boolean online, int portOffset) {
-        writeIniForLaunch(online, portOffset);
-        Intent intent = new Intent(this, PpssppActivity.class);
-        intent.setData(game.uri);
-        intent.putExtra(PpssppActivity.SHORTCUT_EXTRA_KEY, game.uri.toString());
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        startActivity(intent);
-    }
+    private void writeIni(boolean online, int portOffset) {
+        String nick = prefs.getString(KEY_NICKNAME, "Fighter");
+        int scalePct = prefs.getInt(KEY_TOUCH_SCALE, 125);
+        int opacityPct = prefs.getInt(KEY_TOUCH_OPACITY, 75);
+        int backend = prefs.getInt(KEY_BACKEND, 3);
+        int resolution = prefs.getInt(KEY_RESOLUTION, 2);
 
-    private void saveSettingsToPrefsAndIni() {
-        String nick = editNickname.getText().toString().trim();
-        if (nick.isEmpty()) {
-            nick = "Player";
-        }
-        prefs.edit()
-                .putString(KEY_NICKNAME, nick)
-                .putFloat(KEY_TOUCH_SCALE, touchScale)
-                .putString(KEY_GPU_BACKEND, gpuBackend)
-                .putInt(KEY_RESOLUTION, resolutionScale)
-                .putBoolean(KEY_SOUND_ENABLED, soundEnabled)
-                .apply();
-        writeIniForLaunch(true, 10000);
-    }
-
-    private void writeIniForLaunch(boolean online, int portOffset) {
-        String nick = prefs.getString(KEY_NICKNAME, "Player");
-        String scaleStr = String.format(Locale.US, "%.2f", touchScale);
+        String scaleStr = String.format(Locale.US, "%.2f", scalePct / 100.0f);
+        String backendStr = (backend == 0) ? "OPENGL" : "VULKAN";
 
         Map<String, Map<String, String>> updates = new LinkedHashMap<>();
+
         Map<String, String> net = new LinkedHashMap<>();
         net.put("EnableWlan", online ? "True" : "False");
         net.put("EnableAdhocServer", "False");
@@ -523,7 +323,13 @@ public class OnlineArenaHomeActivity extends AppCompatActivity {
         sys.put("NickName", nick);
         updates.put("SystemParam", sys);
 
+        Map<String, String> gen = new LinkedHashMap<>();
+        gen.put("RewindSnapshotInterval", "0");
+        gen.put("EnableCheats", "False");
+        updates.put("General", gen);
+
         Map<String, String> ctrl = new LinkedHashMap<>();
+        ctrl.put("TouchButtonOpacity", String.valueOf(opacityPct));
         ctrl.put("ActionButtonScale", scaleStr);
         ctrl.put("DPadScale", scaleStr);
         ctrl.put("AnalogStickScale", scaleStr);
@@ -533,13 +339,9 @@ public class OnlineArenaHomeActivity extends AppCompatActivity {
         updates.put("TouchControls.Landscape", new LinkedHashMap<>(ctrl));
 
         Map<String, String> gfx = new LinkedHashMap<>();
-        gfx.put("GraphicsBackend", gpuBackend);
-        gfx.put("InternalResolution", String.valueOf(resolutionScale));
+        gfx.put("GraphicsBackend", backendStr);
+        gfx.put("InternalResolution", String.valueOf(resolution));
         updates.put("Graphics", gfx);
-
-        Map<String, String> snd = new LinkedHashMap<>();
-        snd.put("Enable", soundEnabled ? "True" : "False");
-        updates.put("Sound", snd);
 
         File extFiles = getExternalFilesDir(null);
         if (extFiles != null) {
@@ -579,18 +381,15 @@ public class OnlineArenaHomeActivity extends AppCompatActivity {
                     }
                 }
             }
-
-            for (Map.Entry<String, Map<String, String>> secEntry : updates.entrySet()) {
-                Map<String, String> target = sections.computeIfAbsent(secEntry.getKey(), k -> new LinkedHashMap<>());
-                target.putAll(secEntry.getValue());
+            for (Map.Entry<String, Map<String, String>> sec : updates.entrySet()) {
+                sections.computeIfAbsent(sec.getKey(), k -> new LinkedHashMap<>()).putAll(sec.getValue());
             }
-
             StringBuilder sb = new StringBuilder();
-            for (Map.Entry<String, Map<String, String>> secEntry : sections.entrySet()) {
-                if (!secEntry.getKey().isEmpty()) {
-                    sb.append('[').append(secEntry.getKey()).append("]\n");
+            for (Map.Entry<String, Map<String, String>> sec : sections.entrySet()) {
+                if (!sec.getKey().isEmpty()) {
+                    sb.append('[').append(sec.getKey()).append("]\n");
                 }
-                for (Map.Entry<String, String> kv : secEntry.getValue().entrySet()) {
+                for (Map.Entry<String, String> kv : sec.getValue().entrySet()) {
                     sb.append(kv.getKey()).append(" = ").append(kv.getValue()).append('\n');
                 }
             }
@@ -601,32 +400,100 @@ public class OnlineArenaHomeActivity extends AppCompatActivity {
         }
     }
 
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+    private void evalJs(String script) {
+        if (webView != null) {
+            webView.evaluateJavascript(script, null);
+        }
     }
 
     private static String formatSize(long bytes) {
-        if (bytes <= 0) {
-            return "Ready";
-        }
+        if (bytes <= 0) return "Ready";
         double mb = bytes / (1024.0 * 1024.0);
+        if (mb >= 1024.0) {
+            return String.format(Locale.US, "%.2f GB", mb / 1024.0);
+        }
         return String.format(Locale.US, "%.0f MB", mb);
     }
 
-    private static final class GameEntry {
+    private static final class GameItem {
         final Uri uri;
-        final String title;
-        final String fileName;
+        final String name;
         final String ext;
         final long sizeBytes;
-        Bitmap thumbnail;
 
-        GameEntry(Uri uri, String title, String fileName, String ext, long sizeBytes) {
+        GameItem(Uri uri, String name, String ext, long sizeBytes) {
             this.uri = uri;
-            this.title = title;
-            this.fileName = fileName;
+            this.name = name;
             this.ext = ext;
             this.sizeBytes = sizeBytes;
+        }
+    }
+
+    private final class ArenaBridge {
+        @JavascriptInterface
+        public void initUi() {
+            scanGamesAsync();
+            checkServerStatusAsync();
+        }
+
+        @JavascriptInterface
+        public void addFolder() {
+            runOnUiThread(() -> folderPickerLauncher.launch(null));
+        }
+
+        @JavascriptInterface
+        public void launchGame(String uriStr, String mode, int pin) {
+            boolean online = !"offline".equals(mode);
+            int portOffset = ("private".equals(mode) && pin > 0) ? (10000 + pin) : 10000;
+            writeIni(online, portOffset);
+
+            runOnUiThread(() -> {
+                Uri uri = Uri.parse(uriStr);
+                Intent intent = new Intent(OnlineArenaHomeActivity.this, PpssppActivity.class);
+                intent.setData(uri);
+                intent.putExtra(PpssppActivity.SHORTCUT_EXTRA_KEY, uriStr);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(intent);
+            });
+        }
+
+        @JavascriptInterface
+        public String getSettingsJson() {
+            try {
+                JSONObject obj = new JSONObject();
+                obj.put("nickname", prefs.getString(KEY_NICKNAME, "Fighter"));
+                obj.put("touchScale", prefs.getInt(KEY_TOUCH_SCALE, 125));
+                obj.put("touchOpacity", prefs.getInt(KEY_TOUCH_OPACITY, 75));
+                obj.put("backend", prefs.getInt(KEY_BACKEND, 3));
+                obj.put("resolution", prefs.getInt(KEY_RESOLUTION, 2));
+                obj.put("serverHost", LOCKED_SERVER_HOST);
+                return obj.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void saveSettings(String jsonStr) {
+            try {
+                JSONObject obj = new JSONObject(jsonStr);
+                String nick = obj.optString("nickname", "Fighter").trim();
+                if (nick.isEmpty()) nick = "Fighter";
+                prefs.edit()
+                        .putString(KEY_NICKNAME, nick)
+                        .putInt(KEY_TOUCH_SCALE, obj.optInt("touchScale", 125))
+                        .putInt(KEY_TOUCH_OPACITY, obj.optInt("touchOpacity", 75))
+                        .putInt(KEY_BACKEND, obj.optInt("backend", 3))
+                        .putInt(KEY_RESOLUTION, obj.optInt("resolution", 2))
+                        .apply();
+                writeIni(true, 10000);
+            } catch (Exception ignored) {
+            }
+        }
+
+        @JavascriptInterface
+        public void checkServerAsync() {
+            checkServerStatusAsync();
         }
     }
 }

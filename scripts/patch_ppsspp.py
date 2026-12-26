@@ -294,13 +294,13 @@ def inject_android_overlay(ppsspp_dir: Path, overlay_dir: Path, server_host: str
         raise PatchError(f"android_overlay directory not found: {overlay_dir}")
 
     java_src = overlay_dir / "java"
-    res_src = overlay_dir / "res"
-    if not java_src.is_dir() or not res_src.is_dir():
-        raise PatchError(f"android_overlay must contain java/ and res/: {overlay_dir}")
+    assets_src = overlay_dir / "assets"
+    if not java_src.is_dir() or not assets_src.is_dir():
+        raise PatchError(f"android_overlay must contain java/ and assets/: {overlay_dir}")
 
     android_dir = ppsspp_dir / "android"
     java_dst = android_dir / "src"
-    res_dst = android_dir / "res"
+    assets_dst = ppsspp_dir / "assets"
 
     copied_java = 0
     for src_file in java_src.rglob("*.java"):
@@ -312,15 +312,16 @@ def inject_android_overlay(ppsspp_dir: Path, overlay_dir: Path, server_host: str
         dst_file.write_text(content, encoding="utf-8")
         copied_java += 1
 
-    copied_res = 0
-    for src_file in res_src.rglob("*.xml"):
-        rel = src_file.relative_to(res_src)
-        dst_file = res_dst / rel
-        dst_file.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src_file, dst_file)
-        copied_res += 1
+    copied_assets = 0
+    for src_file in assets_src.rglob("*"):
+        if src_file.is_file():
+            rel = src_file.relative_to(assets_src)
+            dst_file = assets_dst / rel
+            dst_file.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_file, dst_file)
+            copied_assets += 1
 
-    print(f"[patch_ppsspp] Injected {copied_java} Java file(s) and {copied_res} XML resource(s).")
+    print(f"[patch_ppsspp] Injected {copied_java} Java file(s) and {copied_assets} WebView asset(s).")
 
     # Patch AndroidManifest.xml so OnlineArenaHomeActivity is the MAIN/LAUNCHER activity
     manifest_path = android_dir / "AndroidManifest.xml"
@@ -343,7 +344,7 @@ def inject_android_overlay(ppsspp_dir: Path, overlay_dir: Path, server_host: str
         '            android:name=".OnlineArenaHomeActivity"\n'
         '            android:configChanges="locale|keyboard|keyboardHidden|navigation|uiMode|orientation|screenSize|screenLayout|smallestScreenSize|density"\n'
         '            android:screenOrientation="sensorLandscape"\n'
-        '            android:theme="@style/Theme.OnlineArena.Console"\n'
+        '            android:theme="@style/Theme.AppCompat.NoActionBar"\n'
         '            android:exported="true">\n'
         '            <intent-filter>\n'
         '                <action android:name="android.intent.action.MAIN" />\n'
