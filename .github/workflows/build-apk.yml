@@ -18,6 +18,10 @@ on:
         default: "v2.0.2"
         type: string
 
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -36,26 +40,45 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Clone PPSSPP (${{ inputs.ppsspp_tag }}) with submodules
         run: |
           git clone --depth 1 --branch "${{ inputs.ppsspp_tag }}" \
             --recurse-submodules --shallow-submodules \
             https://github.com/hrydgard/ppsspp.git ppsspp
 
-      - name: Install required Android SDK platform & NDK
+      - name: Install required Android SDK, build-tools, NDK & CMake
         run: |
+          ANDROID_SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+
           GRADLE_FILE="ppsspp/android/build.gradle.kts"
           if [ ! -f "$GRADLE_FILE" ]; then
             GRADLE_FILE="ppsspp/android/build.gradle"
           fi
-          NDK_VER=$(grep -E 'ndkVersion\s*=?\s*"' "$GRADLE_FILE" | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+
           COMPILE_SDK=$(grep -E 'compileSdk\s*=?\s*[0-9]+' "$GRADLE_FILE" | head -n1 | sed -E 's/.*compileSdk\s*=?\s*([0-9]+).*/\1/')
-          echo "Detected compileSdk=${COMPILE_SDK:-35}, ndkVersion=${NDK_VER}"
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-${COMPILE_SDK:-35}" "ndk;${NDK_VER}" "cmake;3.22.1"
+          NDK_VER=$(grep -E 'ndkVersion\s*=?\s*"' "$GRADLE_FILE" | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          BUILD_TOOLS_VER=$(grep -E 'buildToolsVersion\s*=?\s*"' "$GRADLE_FILE" | head -n1 | sed -E 's/.*"([^"]+)".*/\1/' || true)
+
+          echo "Detected compileSdk=${COMPILE_SDK}, ndkVersion=${NDK_VER}, buildToolsVersion=${BUILD_TOOLS_VER:-auto}"
+
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+
+          PACKAGES=(
+            "platforms;android-${COMPILE_SDK}"
+            "ndk;${NDK_VER}"
+            "cmake;3.22.1"
+          )
+
+          if [ -n "$BUILD_TOOLS_VER" ]; then
+            PACKAGES+=("build-tools;${BUILD_TOOLS_VER}")
+          elif "$SDKMANAGER" --list | grep -q "build-tools;${COMPILE_SDK}.0.0"; then
+            PACKAGES+=("build-tools;${COMPILE_SDK}.0.0")
+          fi
+
+          "$SDKMANAGER" --install "${PACKAGES[@]}"
 
       - name: Patch PPSSPP networking defaults & branding
         run: |
