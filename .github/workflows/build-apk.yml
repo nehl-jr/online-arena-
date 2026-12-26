@@ -42,43 +42,21 @@ jobs:
 
       - name: Clone PPSSPP (${{ inputs.ppsspp_tag }}) with submodules
         run: |
-          git clone --depth 1 --branch "${{ inputs.ppsspp_tag }}" \
-            --recurse-submodules --shallow-submodules \
-            https://github.com/hrydgard/ppsspp.git ppsspp
+          git clone --depth 1 --branch "${{ inputs.ppsspp_tag }}" --recurse-submodules --shallow-submodules https://github.com/hrydgard/ppsspp.git ppsspp
 
-      - name: Install required Android SDK, build-tools, NDK & CMake
+      - name: Configure pre-installed Android SDK & accept licenses
+        shell: bash
         run: |
-          ANDROID_SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
-          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-
-          GRADLE_FILE="ppsspp/android/build.gradle.kts"
-          if [ ! -f "$GRADLE_FILE" ]; then
-            GRADLE_FILE="ppsspp/android/build.gradle"
+          set +o pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           fi
-
-          COMPILE_SDK=$(grep -E 'compileSdk\s*=?\s*[0-9]+' "$GRADLE_FILE" | head -n1 | sed -E 's/.*compileSdk\s*=?\s*([0-9]+).*/\1/')
-          NDK_VER=$(grep -E 'ndkVersion\s*=?\s*"' "$GRADLE_FILE" | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
-          BUILD_TOOLS_VER=$(grep -E 'buildToolsVersion\s*=?\s*"' "$GRADLE_FILE" | head -n1 | sed -E 's/.*"([^"]+)".*/\1/' || true)
-
-          echo "Detected compileSdk=${COMPILE_SDK}, ndkVersion=${NDK_VER}, buildToolsVersion=${BUILD_TOOLS_VER:-auto}"
-
-          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-
-          PACKAGES=(
-            "platforms;android-${COMPILE_SDK}"
-            "ndk;${NDK_VER}"
-            "cmake;3.22.1"
-          )
-
-          if [ -n "$BUILD_TOOLS_VER" ]; then
-            PACKAGES+=("build-tools;${BUILD_TOOLS_VER}")
-          elif "$SDKMANAGER" --list | grep -q "build-tools;${COMPILE_SDK}.0.0"; then
-            PACKAGES+=("build-tools;${COMPILE_SDK}.0.0")
-          fi
-
-          "$SDKMANAGER" --install "${PACKAGES[@]}"
+          mkdir -p "$SDK_ROOT/licenses"
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n" > "$SDK_ROOT/licenses/android-sdk-license"
 
       - name: Patch PPSSPP networking defaults & branding
         run: |
@@ -87,42 +65,51 @@ jobs:
             --server-host "${{ inputs.server_host }}" \
             --app-name "${{ inputs.app_name }}"
 
-      - name: Setup Gradle cache
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build arm64-v8a Android APK
-        working-directory: ppsspp/android
+        working-directory: ppsspp
         run: |
-          chmod +x gradlew
-          ./gradlew assembleNormalOptimized \
-            -Pandroid.injected.build.abi=arm64-v8a \
-            --no-daemon
+          chmod +x ./gradlew
+          ./gradlew assembleNormalOptimized --no-daemon
 
-      - name: Prepare APK release artifact
+      - name: Locate & sign installable APK
+        shell: bash
         run: |
           mkdir -p dist
-          APK_PATH=$(find ppsspp/android/build/outputs/apk/normal/optimized -name "*.apk" | head -n 1)
+          APK_PATH=$(find ppsspp/android/build/outputs/apk -type f -name "*.apk" | head -n 1)
           if [ -z "$APK_PATH" ]; then
-            echo "ERROR: No APK found in ppsspp/android/build/outputs/apk/normal/optimized"
+            echo "ERROR: No APK produced by Gradle."
             exit 1
           fi
-          cp "$APK_PATH" "dist/OnlineArena-${{ inputs.ppsspp_tag }}-arm64-v8a.apk"
-          ls -lh dist/
+          echo "Found APK: $APK_PATH"
+          OUT_APK="dist/OnlineArena-${{ inputs.ppsspp_tag }}-arm64.apk"
+          cp "$APK_PATH" "$OUT_APK"
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            if ! "$APKSIGNER" verify "$OUT_APK" >/dev/null 2>&1; then
+              echo "APK is unsigned; signing with auto-generated release keystore..."
+              keytool -genkey -v -keystore release.keystore -alias onlinearena \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass onlinearena123 -keypass onlinearena123 \
+                -dname "CN=OnlineArena, OU=Dev, O=OnlineArena, L=IN, ST=PB, C=IN"
+              "$APKSIGNER" sign --ks release.keystore --ks-key-alias onlinearena \
+                --ks-pass pass:onlinearena123 --key-pass pass:onlinearena123 \
+                --out "dist/OnlineArena-${{ inputs.ppsspp_tag }}-signed.apk" "$OUT_APK"
+              mv "dist/OnlineArena-${{ inputs.ppsspp_tag }}-signed.apk" "$OUT_APK"
+            fi
+          fi
+          ls -lh "$OUT_APK"
 
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: "online-arena-${{ inputs.ppsspp_tag }}"
-          name: "${{ inputs.app_name }} (${{ inputs.ppsspp_tag }})"
+          tag_name: "online-arena-${{ inputs.ppsspp_tag }}-r${{ github.run_number }}"
+          name: "Online Arena (${{ inputs.ppsspp_tag }}) - Build #${{ github.run_number }}"
           body: |
-            Pre-configured **${{ inputs.app_name }}** Android APK (`arm64-v8a`) built from PPSSPP `${{ inputs.ppsspp_tag }}`.
-
-            - **Default Relay Host:** `${{ inputs.server_host }}`
-            - **Networking / WLAN:** Enabled by default
-            - **Port Offset:** `10000`
-            - **Packet Relay:** Auto
-            - **Package ID:** `org.onlinearena.ppsspp` (installs side-by-side with stock PPSSPP)
-
-            > **Note:** No game ROMs or ISOs are included.
+            Pre-configured **Online Arena** Android APK (no game ROMs/ISOs included).
+            - **Relay Server:** `${{ inputs.server_host }}`
+            - **PPSSPP Base:** `${{ inputs.ppsspp_tag }}`
           files: dist/*.apk
-          generate_release_notes: true
