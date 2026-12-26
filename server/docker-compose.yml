@@ -1,0 +1,29 @@
+services:
+  adhocctl_server:
+    image: ghcr.io/a-blondel/aemu-servers/aemu-server:latest
+    container_name: online-arena-adhocctl
+    restart: always
+    ports:
+      - "27312:27312/tcp"
+      - "27312:27312/udp"
+    volumes:
+      - adhoc-status:/data
+    networks:
+      - online-arena-net
+
+  aemu_postoffice:
+    image: ghcr.io/a-blondel/aemu-servers/postoffice:latest
+    container_name: online-arena-postoffice
+    restart: always
+    ports:
+      - "27313:27313/tcp"
+      - "27313:27313/udp"
+    networks:
+      - online-arena-net
+
+networks:
+  online-arena-net:
+    driver: bridge
+
+volumes:
+  adhoc-status:

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online Arena — 24/7 PPSSPP Multiplayer</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131822;
+      --surface-border: #222b3a;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --success: #10b981;
+      --warn-bg: rgba(245, 158, 11, 0.1);
+      --warn-border: rgba(245, 158, 11, 0.35);
+      --warn-text: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #151d2e 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      padding: 28px 0 24px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--success);
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+
+    h1 {
+      font-size: clamp(1.9rem, 5vw, 2.5rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 1rem;
+      max-width: 520px;
+      margin: 0 auto 24px;
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      max-width: 340px;
+      padding: 15px 24px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #ffffff;
+      background: var(--accent);
+      border-radius: 12px;
+      text-decoration: none;
+      transition: background 0.15s ease, transform 0.1s ease;
+      box-shadow: 0 8px 24px rgba(59, 130, 246, 0.28);
+    }
+
+    .cta-btn:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .cta-meta {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 16px;
+      padding: 22px 20px;
+      margin-top: 24px;
+    }
+
+    .card h2 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .step {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .step-num {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: rgba(59, 130, 246, 0.16);
+      color: #60a5fa;
+      font-weight: 700;
+      font-size: 0.92rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .step h3 {
+      font-size: 0.98rem;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .step p {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .notice {
+      margin-top: 20px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      font-size: 0.86rem;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 32px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    footer a {
+      color: #60a5fa;
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <div class="badge">
+        <span class="badge-dot"></span>
+        24/7 Ad-Hoc Relay Ready
+      </div>
+      <h1>Online Arena</h1>
+      <p class="subtitle">
+        Pre-configured Auto-Connect PPSSPP Android client. Jump into online fighting
+        and co-op matches with zero manual network setup.
+      </p>
+      <a
+        class="cta-btn"
+        href="https://github.com/nehl-jr/online-arena-/releases/latest"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Download Latest Android APK
+      </a>
+      <p class="cta-meta">
+        arm64-v8a &bull; Installs side-by-side with stock PPSSPP
+      </p>
+    </header>
+
+    <section class="card" aria-labelledby="quickstart-heading">
+      <h2 id="quickstart-heading">3-Step Player Quickstart</h2>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div>
+            <h3>Download &amp; Install the APK</h3>
+            <p>
+              Grab the latest <code>arm64-v8a</code> APK from GitHub Releases above and install it on your Android device.
+              It uses its own package ID (<code>org.onlinearena.ppsspp</code>), so it won't overwrite your existing PPSSPP install.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div>
+            <h3>Load Your Own Game Backup</h3>
+            <p>
+              Open <strong>Online Arena</strong> and select your own legally dumped PSP ISO/CSO game file from your device storage.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div>
+            <h3>Join or Host an Ad-Hoc Lobby</h3>
+            <p>
+              WLAN networking, the 24/7 relay host, port offset (<code>10000</code>), and packet relay are already enabled out-of-the-box.
+              Just enter the game's Ad-Hoc / Multiplayer menu and play!
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="notice">
+      <strong>Notice:</strong> Online Arena provides only the relay server stack and pre-configured emulator build.
+      No game files, ROMs, or ISOs are included or distributed.
+    </div>
+
+    <footer>
+      Powered by <a href="https://github.com/nehl-jr/online-arena-" target="_blank" rel="noopener noreferrer">Online Arena</a>
+      &bull; Built on PPSSPP &amp; aemu_postoffice
+    </footer>
+  </main>
+</body>
+</html>

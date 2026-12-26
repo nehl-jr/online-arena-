@@ -1,0 +1,18 @@
+{
+  "name": "Online Arena",
+  "location": "24/7 Cloud Relay",
+  "owner-name": "Online Arena Admin",
+  "admin-email": "admin@online-arena.local",
+  "website": "https://github.com/nehl-jr/online-arena-",
+  "capabilities": [
+    "RELAY_TRANSPORT_TCP",
+    "RELAY_TRANSPORT_ENET",
+    "RELAY_PDP_PROTOCOL_V1",
+    "RELAY_PTP_PROTOCOL_V1",
+    "ADHOCCTL_TRANSPORT_TCP",
+    "ADHOCCTL_TRANSPORT_ENET",
+    "ADHOCCTL_PROTOCOL_V1",
+    "ADHOCCTL_RELAY_ONLY"
+  ],
+  "games": []
+}
