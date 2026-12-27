@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
 """
-Online Arena v2 Resilient Config, Theme, Launcher Overlay & Branding Patcher.
+Online Arena Resilient Config, Vice City Theme & Branding Patcher.
 
 Patches PPSSPP's C++ networking/gameplay/theme defaults, hides the Homebrew tab,
-generates custom Obsidian/Silver/Emerald launcher icons, and injects the native
-3-screen Android console launcher (OnlineArenaHomeActivity).
+generates the Pink/Magenta/Deep-Violet launcher icons, and updates Android branding.
 """
 
 import argparse
 import re
-import shutil
 import sys
 import xml.sax.saxutils as saxutils
 from pathlib import Path
 
-from generate_icon import generate_icons
+from generate_icon import apply_icons
 
 
 class PatchError(RuntimeError):
@@ -201,17 +199,19 @@ def patch_config_defaults(ppsspp_dir: Path, server_host: str) -> None:
 
 
 def patch_ui_theme(ppsspp_dir: Path) -> None:
+    """Apply Vice City Deep-Violet (#1B0A33) + Rich Violet (#3B146B) + Magenta (#C9349B) + Pink (#F36A78) theme."""
     theme_cpp = ppsspp_dir / "UI" / "Theme.cpp"
     text = read_text(theme_cpp)
 
+    # PPSSPP ThemeInfo colors are 0xAABBGGRR (ABGR)
     replacements = [
-        (r"(uint32_t\s+uItemStyleFg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFFF0E8E2\g<2>"),
-        (r"(uint32_t\s+uItemStyleBg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xCC2C221B\g<2>"),
-        (r"(uint32_t\s+uItemFocusedStyleBg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF81B910\g<2>"),
-        (r"(uint32_t\s+uItemDownStyleBg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF699605\g<2>"),
-        (r"(uint32_t\s+uPopupStyleBg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF2C221B\g<2>"),
-        (r"(uint32_t\s+uBackgroundColor\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF110E0B\g<2>"),
-        (r"(uint32_t\s+uPopupSliderFocusedColor\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF81B910\g<2>"),
+        (r"(uint32_t\s+uItemStyleFg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFFF2E6FF\g<2>"),
+        (r"(uint32_t\s+uItemStyleBg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xCC6B143B\g<2>"),
+        (r"(uint32_t\s+uItemFocusedStyleBg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF9B34C9\g<2>"),
+        (r"(uint32_t\s+uItemDownStyleBg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF786AF3\g<2>"),
+        (r"(uint32_t\s+uPopupStyleBg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF6B143B\g<2>"),
+        (r"(uint32_t\s+uBackgroundColor\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF330A1B\g<2>"),
+        (r"(uint32_t\s+uPopupSliderFocusedColor\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF9B34C9\g<2>"),
     ]
 
     for pattern, repl in replacements:
@@ -220,7 +220,7 @@ def patch_ui_theme(ppsspp_dir: Path) -> None:
         text = re.sub(pattern, repl, text, count=1)
 
     write_text(theme_cpp, text)
-    print("[patch_ppsspp] Updated UI/Theme.cpp to Obsidian + Titanium Silver + Emerald Green.")
+    print("[patch_ppsspp] Updated UI/Theme.cpp to Vice City Violet/Magenta/Pink.")
 
 
 def patch_main_screen(ppsspp_dir: Path) -> None:
@@ -289,86 +289,9 @@ def patch_android_gradle(ppsspp_dir: Path, application_id: str = "org.onlinearen
     )
 
 
-def inject_android_overlay(ppsspp_dir: Path, overlay_dir: Path, server_host: str) -> None:
-    if not overlay_dir.is_dir():
-        raise PatchError(f"android_overlay directory not found: {overlay_dir}")
-
-    java_src = overlay_dir / "java"
-    assets_src = overlay_dir / "assets"
-    if not java_src.is_dir() or not assets_src.is_dir():
-        raise PatchError(f"android_overlay must contain java/ and assets/: {overlay_dir}")
-
-    android_dir = ppsspp_dir / "android"
-    java_dst = android_dir / "src"
-    assets_dst = ppsspp_dir / "assets"
-
-    copied_java = 0
-    for src_file in java_src.rglob("*.java"):
-        rel = src_file.relative_to(java_src)
-        dst_file = java_dst / rel
-        dst_file.parent.mkdir(parents=True, exist_ok=True)
-        content = src_file.read_text(encoding="utf-8")
-        content = content.replace("__OA_SERVER_HOST__", escape_cpp_string(server_host))
-        dst_file.write_text(content, encoding="utf-8")
-        copied_java += 1
-
-    copied_assets = 0
-    for src_file in assets_src.rglob("*"):
-        if src_file.is_file():
-            rel = src_file.relative_to(assets_src)
-            dst_file = assets_dst / rel
-            dst_file.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src_file, dst_file)
-            copied_assets += 1
-
-    print(f"[patch_ppsspp] Injected {copied_java} Java file(s) and {copied_assets} WebView asset(s).")
-
-    # Patch AndroidManifest.xml so OnlineArenaHomeActivity is the MAIN/LAUNCHER activity
-    manifest_path = android_dir / "AndroidManifest.xml"
-    manifest = read_text(manifest_path)
-
-    launcher_filter_re = re.compile(
-        r'\s*<intent-filter>\s*'
-        r'<action\s+android:name="android\.intent\.action\.MAIN"\s*/>\s*'
-        r'<category\s+android:name="android\.intent\.category\.LAUNCHER"\s*/>\s*'
-        r'(?:<category\s+android:name="android\.intent\.category\.LEANBACK_LAUNCHER"\s*/>\s*)?'
-        r'</intent-filter>'
-    )
-    if not launcher_filter_re.search(manifest):
-        raise PatchError(f"Could not find MAIN/LAUNCHER intent-filter in {manifest_path}")
-
-    manifest = launcher_filter_re.sub("", manifest, count=1)
-
-    home_activity_xml = (
-        '\n        <activity\n'
-        '            android:name=".OnlineArenaHomeActivity"\n'
-        '            android:configChanges="locale|keyboard|keyboardHidden|navigation|uiMode|orientation|screenSize|screenLayout|smallestScreenSize|density"\n'
-        '            android:screenOrientation="sensorLandscape"\n'
-        '            android:theme="@style/Theme.AppCompat.NoActionBar"\n'
-        '            android:exported="true">\n'
-        '            <intent-filter>\n'
-        '                <action android:name="android.intent.action.MAIN" />\n'
-        '                <category android:name="android.intent.category.LAUNCHER" />\n'
-        '                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />\n'
-        '            </intent-filter>\n'
-        '        </activity>\n'
-    )
-
-    if 'android:name=".PpssppActivity"' not in manifest:
-        raise PatchError(f"Could not find .PpssppActivity in {manifest_path}")
-
-    manifest = manifest.replace(
-        '<activity\n            android:name=".PpssppActivity"',
-        home_activity_xml + '        <activity\n            android:name=".PpssppActivity"',
-        1,
-    )
-    write_text(manifest_path, manifest)
-    print("[patch_ppsspp] Updated AndroidManifest.xml with OnlineArenaHomeActivity as MAIN/LAUNCHER.")
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Patch PPSSPP networking defaults, theme, icons, and Online Arena v2 launcher."
+        description="Patch PPSSPP networking defaults, Vice City theme, and Online Arena branding."
     )
     parser.add_argument(
         "--ppsspp-dir",
@@ -386,19 +309,12 @@ def parse_args() -> argparse.Namespace:
         default="Online Arena",
         help='Android app name to set in strings.xml (default: "Online Arena").',
     )
-    parser.add_argument(
-        "--overlay-dir",
-        type=Path,
-        default=Path(__file__).resolve().parent.parent / "android_overlay",
-        help="Path to android_overlay directory.",
-    )
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
     ppsspp_dir = args.ppsspp_dir.resolve()
-    overlay_dir = args.overlay_dir.resolve()
     server_host = args.server_host.strip()
     app_name = args.app_name.strip()
 
@@ -418,13 +334,12 @@ def main() -> int:
         patch_main_screen(ppsspp_dir)
         patch_android_strings(ppsspp_dir, app_name)
         patch_android_gradle(ppsspp_dir)
-        generate_icons(ppsspp_dir / "android")
-        inject_android_overlay(ppsspp_dir, overlay_dir, server_host)
+        apply_icons(ppsspp_dir)
     except PatchError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
-    print("[patch_ppsspp] All Online Arena v2 patches applied successfully.")
+    print("[patch_ppsspp] All Online Arena patches applied successfully.")
     return 0
 
 
