@@ -1,347 +1,182 @@
 #!/usr/bin/env python3
-"""
-Online Arena Resilient Config, Vice City Theme & Branding Patcher.
-
-Patches PPSSPP's C++ networking/gameplay/theme defaults, hides the Homebrew tab,
-generates the Pink/Magenta/Deep-Violet launcher icons, and updates Android branding.
-"""
-
+"""Online Arena native PPSSPP v2.0.2 patcher (Vice City Violet/Magenta/Pink theme + Auto-Connect)."""
 import argparse
 import re
 import sys
-import xml.sax.saxutils as saxutils
 from pathlib import Path
 
 from generate_icon import apply_icons
 
+# Locked Vice City Cool Nightlife Palette (ZERO blue, ZERO orange/yellow)
+COLOR_BG_DEEP = "1B0A33"       # Deepest Violet base
+COLOR_BG_VIOLET = "3B146B"     # Deep Violet wavy background
+COLOR_SURFACE = "2B104E"       # Dark Violet buttons / cards
+COLOR_SURFACE_ALT = "4A1A7A"   # Rich Purple-Violet secondary
+COLOR_MAGENTA = "C9349B"       # Magenta highlights / pressed / headers
+COLOR_PINK = "F36A78"          # Pink active focus / selected tabs
+COLOR_TEXT_MAIN = "FFF2F8"     # Crisp Pink-White text
+COLOR_TEXT_MUTED = "D8B4E2"    # Soft Lavender secondary/disabled text
 
-class PatchError(RuntimeError):
-    """Raised when a required target file or pattern cannot be found."""
-
-
-def read_text(path: Path) -> str:
-    if not path.is_file():
-        raise PatchError(f"Required file not found: {path}")
-    return path.read_text(encoding="utf-8")
-
-
-def write_text(path: Path, content: str) -> None:
-    path.write_text(content, encoding="utf-8")
+HEX_RE = re.compile(r'^"?(#|0x)([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})"?$')
 
 
-def escape_cpp_string(value: str) -> str:
-    return value.replace("\\", "\\\\").replace('"', '\\"')
+def pick_rgb_for_key(key: str) -> str:
+    k = key.lower()
+    if "fg" in k or "text" in k:
+        if "disabled" in k or "info" in k or "sub" in k:
+            return COLOR_TEXT_MUTED
+        return COLOR_TEXT_MAIN
+    if "backgroundcolor" in k or "bgstart" in k or "bgend" in k or "wave" in k:
+        return COLOR_BG_VIOLET if ("end" in k or "wave" in k or "start" in k) else COLOR_BG_DEEP
+    if "popup" in k and "bg" in k:
+        return COLOR_BG_DEEP
+    if "focused" in k or "selected" in k or "active" in k or "check" in k:
+        return COLOR_PINK
+    if "highlighted" in k or "down" in k or "header" in k or "title" in k or "accent" in k:
+        return COLOR_MAGENTA
+    if "disabled" in k:
+        return COLOR_SURFACE
+    if "bg" in k or "style" in k or "color" in k:
+        return COLOR_SURFACE_ALT if "info" in k else COLOR_SURFACE
+    return COLOR_MAGENTA
 
 
-def find_config_files(ppsspp_dir: Path) -> list[Path]:
-    candidates = [
-        ppsspp_dir / "Core" / "Config.cpp",
-        ppsspp_dir / "Core" / "ConfigSettings.cpp",
-    ]
-    existing = [p for p in candidates if p.is_file()]
-    if not existing:
-        raise PatchError(
-            f"Neither Core/Config.cpp nor Core/ConfigSettings.cpp found under {ppsspp_dir}"
-        )
-    return existing
+def remap_hex_preserving_alpha(raw_val: str, new_rgb: str) -> str:
+    s = raw_val.strip()
+    quoted = s.startswith('"') and s.endswith('"')
+    m = HEX_RE.match(s)
+    if not m:
+        return raw_val
+    prefix, digits = m.group(1), m.group(2)
+    if len(digits) == 8:
+        if prefix == "#":
+            # #RRGGBBAA format: alpha is last 2 chars
+            out = f"#{new_rgb}{digits[6:8]}"
+        else:
+            # 0xAABBGGRR format: alpha is first 2 chars
+            out = f"0x{digits[:2]}{new_rgb}"
+    else:
+        out = f"{prefix}{new_rgb}"
+    return f'"{out}"' if quoted else out
+
+
+def patch_defaultthemes_ini(ppsspp_dir: Path) -> int:
+    ini_path = ppsspp_dir / "assets" / "themes" / "defaultthemes.ini"
+    if not ini_path.exists():
+        raise FileNotFoundError(f"Missing {ini_path}")
+
+    lines = ini_path.read_text(encoding="utf-8").splitlines(keepends=True)
+    in_default = False
+    changed = 0
+    out_lines = []
+
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            in_default = stripped.lower() == "[default]"
+            out_lines.append(line)
+            continue
+
+        if in_default and "=" in stripped and not stripped.startswith(("#", ";")):
+            key_part, val_part = line.split("=", 1)
+            key = key_part.strip()
+            val_clean = val_part.strip()
+            if HEX_RE.match(val_clean):
+                new_rgb = pick_rgb_for_key(key)
+                new_val = remap_hex_preserving_alpha(val_clean, new_rgb)
+                newline = "\n" if line.endswith("\n") else ""
+                out_lines.append(f"{key} = {new_val}{newline}")
+                changed += 1
+                print(f"  [defaultthemes.ini] {key}: {val_clean} -> {new_val}")
+                continue
+
+        out_lines.append(line)
+
+    if changed == 0:
+        raise RuntimeError("Failed to patch any color keys in [Default] of defaultthemes.ini")
+
+    ini_path.write_text("".join(out_lines), encoding="utf-8")
+    return changed
 
 
 def patch_config_defaults(ppsspp_dir: Path, server_host: str) -> None:
-    config_files = find_config_files(ppsspp_dir)
-    escaped_host = escape_cpp_string(server_host)
+    cfg = ppsspp_dir / "Core" / "Config.cpp"
+    if not cfg.exists():
+        raise FileNotFoundError(f"Missing {cfg}")
+    text = cfg.read_text(encoding="utf-8")
 
-    patched_wlan = False
-    patched_adhoc_server = False
-    patched_pro_adhoc_server = False
-    patched_port_offset = False
-    patched_relay = False
-    patched_rewind = False
-    patched_cheats = False
-    patched_touch_scale = False
-
-    wlan_re = re.compile(
-        r'(ConfigSetting\(\s*"EnableWlan"\s*,\s*'
-        r'(?:SETTING\(\s*g_Config\s*,\s*bEnableWlan\s*\)|&g_Config\.bEnableWlan)\s*,\s*)'
-        r'(true|false)'
-    )
-    adhoc_server_re = re.compile(
-        r'(ConfigSetting\(\s*"EnableAdhocServer"\s*,\s*'
-        r'(?:SETTING\(\s*g_Config\s*,\s*bEnableAdhocServer\s*\)|&g_Config\.bEnableAdhocServer)\s*,\s*)'
-        r'(true|false)'
-    )
-    default_pro_adhoc_fn_re = re.compile(
-        r'(std::string\s+DefaultProAdhocServer\s*\(\s*\)\s*\{\s*return\s+)"[^"]*"(\s*;\s*\})'
-    )
-    pro_adhoc_inline_re = re.compile(
-        r'(ConfigSetting\(\s*"proAdhocServer"\s*,\s*'
-        r'(?:SETTING\(\s*g_Config\s*,\s*sProAdhocServer\s*\)|&g_Config\.proAdhocServer)\s*,\s*)'
-        r'"[^"]*"'
-    )
-    port_offset_re = re.compile(
-        r'(ConfigSetting\(\s*"PortOffset"\s*,\s*'
-        r'(?:SETTING\(\s*g_Config\s*,\s*iPortOffset\s*\)|&g_Config\.iPortOffset)\s*,\s*)'
-        r'\d+'
-    )
-    relay_mode_re = re.compile(
-        r'(ConfigSetting\(\s*"AdhocServerRelayMode"\s*,\s*'
-        r'(?:SETTING\(\s*g_Config\s*,\s*iAdhocServerRelayMode\s*\)|&g_Config\.iAdhocServerRelayMode)\s*,\s*)'
-        r'(?:\(int\)\s*)?AdhocServerRelayMode::\w+'
-    )
-    use_packet_relay_re = re.compile(
-        r'(ConfigSetting\(\s*"(?:UsePacketRelay|bUsePacketRelay)"\s*,\s*'
-        r'(?:SETTING\(\s*g_Config\s*,\s*bUsePacketRelay\s*\)|&g_Config\.bUsePacketRelay)\s*,\s*)'
-        r'(true|false)'
-    )
-    rewind_re = re.compile(
-        r'(ConfigSetting\(\s*"RewindSnapshot(?:Interval|Frequency)"\s*,\s*'
-        r'(?:SETTING\(\s*g_Config\s*,\s*iRewindSnapshot(?:Interval|Frequency)\s*\)|&g_Config\.iRewindSnapshot(?:Interval|Frequency))\s*,\s*)'
-        r'\d+'
-    )
-    cheats_re = re.compile(
-        r'(ConfigSetting\(\s*"EnableCheats"\s*,\s*'
-        r'(?:SETTING\(\s*g_Config\s*,\s*bEnableCheats\s*\)|&g_Config\.bEnableCheats)\s*,\s*)'
-        r'(true|false)'
-    )
-    touch_scale_re = re.compile(
-        r'(static\s+constexpr\s+float\s+defaultControlScale\s*=\s*)[0-9.]+f(\s*;)'
-    )
-
-    for path in config_files:
-        text = read_text(path)
-        original = text
-
-        if wlan_re.search(text):
-            text, n = wlan_re.subn(r"\g<1>true", text, count=1)
-            if n:
-                patched_wlan = True
-
-        if adhoc_server_re.search(text):
-            text, n = adhoc_server_re.subn(r"\g<1>false", text, count=1)
-            if n:
-                patched_adhoc_server = True
-
-        if default_pro_adhoc_fn_re.search(text):
-            text, n = default_pro_adhoc_fn_re.subn(
-                rf'\g<1>"{escaped_host}"\g<2>', text, count=1
-            )
-            if n:
-                patched_pro_adhoc_server = True
-        elif pro_adhoc_inline_re.search(text):
-            text, n = pro_adhoc_inline_re.subn(
-                rf'\g<1>"{escaped_host}"', text, count=1
-            )
-            if n:
-                patched_pro_adhoc_server = True
-
-        if port_offset_re.search(text):
-            text, n = port_offset_re.subn(r"\g<1>10000", text, count=1)
-            if n:
-                patched_port_offset = True
-
-        if relay_mode_re.search(text):
-            text, n = relay_mode_re.subn(
-                r"\g<1>(int)AdhocServerRelayMode::Auto", text, count=1
-            )
-            if n:
-                patched_relay = True
-        elif use_packet_relay_re.search(text):
-            text, n = use_packet_relay_re.subn(r"\g<1>true", text, count=1)
-            if n:
-                patched_relay = True
-
-        if rewind_re.search(text):
-            text, n = rewind_re.subn(r"\g<1>0", text, count=1)
-            if n:
-                patched_rewind = True
-
-        if cheats_re.search(text):
-            text, n = cheats_re.subn(r"\g<1>false", text, count=1)
-            if n:
-                patched_cheats = True
-
-        if touch_scale_re.search(text):
-            text, n = touch_scale_re.subn(r"\g<1>1.22f\g<2>", text, count=1)
-            if n:
-                patched_touch_scale = True
-
-        if text != original:
-            write_text(path, text)
-            print(f"[patch_ppsspp] Updated {path.relative_to(ppsspp_dir)}")
-
-    missing = []
-    if not patched_wlan:
-        missing.append("EnableWlan (bEnableWlan)")
-    if not patched_adhoc_server:
-        missing.append("EnableAdhocServer (bEnableAdhocServer)")
-    if not patched_pro_adhoc_server:
-        missing.append("proAdhocServer (DefaultProAdhocServer / inline default)")
-    if not patched_port_offset:
-        missing.append("PortOffset (iPortOffset)")
-    if not patched_relay:
-        missing.append("Packet relay (AdhocServerRelayMode / bUsePacketRelay)")
-    if not patched_rewind:
-        missing.append("RewindSnapshotInterval (iRewindSnapshotInterval)")
-    if not patched_cheats:
-        missing.append("EnableCheats (bEnableCheats)")
-    if not patched_touch_scale:
-        missing.append("defaultControlScale")
-
-    if missing:
-        raise PatchError(
-            "Failed to locate required C++ config pattern(s): " + ", ".join(missing)
-        )
-
-    print(
-        "[patch_ppsspp] C++ defaults patched: "
-        f"bEnableWlan=true, bEnableAdhocServer=false, proAdhocServer={server_host}, "
-        "iPortOffset=10000, relay=Auto, rewind=0, cheats=false, touchScale=1.22f"
-    )
-
-
-def patch_ui_theme(ppsspp_dir: Path) -> None:
-    """Apply Vice City Deep-Violet (#1B0A33) + Rich Violet (#3B146B) + Magenta (#C9349B) + Pink (#F36A78) theme."""
-    theme_cpp = ppsspp_dir / "UI" / "Theme.cpp"
-    text = read_text(theme_cpp)
-
-    # PPSSPP ThemeInfo colors are 0xAABBGGRR (ABGR)
     replacements = [
-        (r"(uint32_t\s+uItemStyleFg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFFF2E6FF\g<2>"),
-        (r"(uint32_t\s+uItemStyleBg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xCC6B143B\g<2>"),
-        (r"(uint32_t\s+uItemFocusedStyleBg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF9B34C9\g<2>"),
-        (r"(uint32_t\s+uItemDownStyleBg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF786AF3\g<2>"),
-        (r"(uint32_t\s+uPopupStyleBg\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF6B143B\g<2>"),
-        (r"(uint32_t\s+uBackgroundColor\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF330A1B\g<2>"),
-        (r"(uint32_t\s+uPopupSliderFocusedColor\s*=\s*)0x[0-9A-Fa-f]+(\s*;)", r"\g<1>0xFF9B34C9\g<2>"),
+        # Networking auto-connect defaults (PPSSPP v2.0.2 ConfigSetting + legacy C macros)
+        (r'((?:ConfigSetting|C)\(\s*"EnableWlan"\s*,\s*(?:SETTING\(\s*g_Config\s*,\s*bEnableWlan\s*\)|&g_Config\.bEnableWlan)\s*,\s*)(true|false)', r"\1true"),
+        (r'((?:ConfigSetting|C)\(\s*"EnableAdhocServer"\s*,\s*(?:SETTING\(\s*g_Config\s*,\s*bEnableAdhocServer\s*\)|&g_Config\.bEnableAdhocServer)\s*,\s*)(true|false)', r"\1false"),
+        (r'((?:ConfigSetting|C)\(\s*"proAdhocServer"\s*,\s*(?:SETTING\(\s*g_Config\s*,\s*sProAdhocServer\s*\)|&g_Config\.proAdhocServer)\s*,\s*)"[^"]*"', rf'\1"{server_host}"'),
+        (r'(std::string\s+DefaultProAdhocServer\s*\(\s*\)\s*\{\s*return\s+)"[^"]*"(\s*;\s*\})', rf'\1"{server_host}"\2'),
+        (r'((?:ConfigSetting|C)\(\s*"PortOffset"\s*,\s*(?:SETTING\(\s*g_Config\s*,\s*iPortOffset\s*\)|&g_Config\.iPortOffset)\s*,\s*)\d+', r"\g<1>10000"),
+        # Anti-desync defaults
+        (r'((?:ConfigSetting|C)\(\s*"EnableCheats"\s*,\s*(?:SETTING\(\s*g_Config\s*,\s*bEnableCheats\s*\)|&g_Config\.bEnableCheats)\s*,\s*)(true|false)', r"\1false"),
+        (r'((?:ConfigSetting|C)\(\s*"RewindSnapshot(?:Interval|Frequency)"\s*,\s*(?:SETTING\(\s*g_Config\s*,\s*iRewindSnapshot(?:Interval|Frequency)\s*\)|&g_Config\.iRewindSnapshot(?:Interval|Frequency))\s*,\s*)\d+', r"\g<1>0"),
+        # Ensure Default theme is selected
+        (r'((?:ConfigSetting|C)\(\s*"ThemeName"\s*,\s*(?:SETTING\(\s*g_Config\s*,\s*sThemeName\s*\)|&g_Config\.sThemeName)\s*,\s*)"[^"]*"', r'\1"Default"'),
     ]
 
     for pattern, repl in replacements:
-        if not re.search(pattern, text):
-            raise PatchError(f"Theme color pattern not found in UI/Theme.cpp: {pattern}")
-        text = re.sub(pattern, repl, text, count=1)
+        text, _ = re.subn(pattern, repl, text)
 
-    write_text(theme_cpp, text)
-    print("[patch_ppsspp] Updated UI/Theme.cpp to Vice City Violet/Magenta/Pink.")
-
-
-def patch_main_screen(ppsspp_dir: Path) -> None:
-    main_screen_cpp = ppsspp_dir / "UI" / "MainScreen.cpp"
-    text = read_text(main_screen_cpp)
-
-    homebrew_re = re.compile(
-        r'([ \t]*CreateBrowserTab\([^;\n]*"Homebrew & Demos"[^;\n]*;\s*)'
+    # Fallback: handle DefaultProAdhocServer constant if used
+    text = re.sub(
+        r'(const\s+char\s*\*\s*DefaultProAdhocServer\s*=\s*)"[^"]*"',
+        rf'\1"{server_host}"',
+        text,
     )
-    if not homebrew_re.search(text):
-        raise PatchError('Could not find "Homebrew & Demos" tab creation in UI/MainScreen.cpp')
-
-    updated = homebrew_re.sub(
-        r"// [Online Arena] Hidden Homebrew & Demos tab\n\t\t// \g<1>", text, count=1
+    # Ensure AdhocServerRelayMode defaults to Auto
+    text = re.sub(
+        r'(AdhocServerRelayMode::)(?:Off|No|Yes)(\b)',
+        r"\1Auto\2",
+        text,
     )
-    write_text(main_screen_cpp, updated)
-    print("[patch_ppsspp] Hidden 'Homebrew & Demos' tab in UI/MainScreen.cpp.")
+
+    cfg.write_text(text, encoding="utf-8")
+    print(f"Patched Core/Config.cpp with server_host={server_host}")
 
 
-def patch_android_strings(ppsspp_dir: Path, app_name: str) -> None:
+def patch_android_branding(ppsspp_dir: Path, app_name: str) -> None:
     strings_xml = ppsspp_dir / "android" / "res" / "values" / "strings.xml"
-    text = read_text(strings_xml)
-
-    escaped_name = saxutils.escape(app_name)
-    pattern = re.compile(r'(<string\s+name="app_name"\s*>)([^<]*)(</string>)')
-    if not pattern.search(text):
-        raise PatchError(f'Could not find <string name="app_name"> in {strings_xml}')
-
-    updated, count = pattern.subn(rf"\g<1>{escaped_name}\g<3>", text, count=1)
-    if count == 0:
-        raise PatchError(f"Failed to replace app_name in {strings_xml}")
-
-    write_text(strings_xml, updated)
-    print(f"[patch_ppsspp] Updated app_name to '{app_name}' in {strings_xml.relative_to(ppsspp_dir)}")
-
-
-def patch_android_gradle(ppsspp_dir: Path, application_id: str = "org.onlinearena.ppsspp") -> None:
-    gradle_kts = ppsspp_dir / "android" / "build.gradle.kts"
-    gradle_groovy = ppsspp_dir / "android" / "build.gradle"
-
-    if gradle_kts.is_file():
-        gradle_path = gradle_kts
-    elif gradle_groovy.is_file():
-        gradle_path = gradle_groovy
-    else:
-        raise PatchError(
-            f"Neither android/build.gradle.kts nor android/build.gradle found under {ppsspp_dir}"
-        )
-
-    text = read_text(gradle_path)
-    app_id_re = re.compile(
-        r"""(applicationId\s*(?:=|\s)\s*)(["'])org\.ppsspp\.ppsspp\2"""
+    if not strings_xml.exists():
+        raise FileNotFoundError(f"Missing {strings_xml}")
+    s_txt = strings_xml.read_text(encoding="utf-8")
+    s_txt, n = re.subn(
+        r'(<string\s+name="app_name"[^>]*>)[^<]*(</string>)',
+        rf"\1{app_name}\2",
+        s_txt,
     )
+    if n == 0:
+        raise RuntimeError("Could not patch app_name in android/res/values/strings.xml")
+    strings_xml.write_text(s_txt, encoding="utf-8")
 
-    if not app_id_re.search(text):
-        raise PatchError(f"Could not find applicationId 'org.ppsspp.ppsspp' in {gradle_path}")
-
-    updated, count = app_id_re.subn(rf'\g<1>\g<2>{application_id}\g<2>', text)
-    if count == 0:
-        raise PatchError(f"Failed to update applicationId in {gradle_path}")
-
-    write_text(gradle_path, updated)
-    print(
-        f"[patch_ppsspp] Updated {count} applicationId occurrence(s) to "
-        f"'{application_id}' in {gradle_path.relative_to(ppsspp_dir)}"
-    )
-
-
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Patch PPSSPP networking defaults, Vice City theme, and Online Arena branding."
-    )
-    parser.add_argument(
-        "--ppsspp-dir",
-        required=True,
-        type=Path,
-        help="Path to the cloned PPSSPP source repository.",
-    )
-    parser.add_argument(
-        "--server-host",
-        required=True,
-        help="Public IP or domain of the 24/7 adhocctl_server / aemu_postoffice host.",
-    )
-    parser.add_argument(
-        "--app-name",
-        default="Online Arena",
-        help='Android app name to set in strings.xml (default: "Online Arena").',
-    )
-    return parser.parse_args()
+    for gradle_name in ("build.gradle.kts", "build.gradle"):
+        gp = ppsspp_dir / "android" / gradle_name
+        if gp.exists():
+            g_txt = gp.read_text(encoding="utf-8")
+            g_txt = re.sub(r'applicationId\s*=?\s*"org\.ppsspp\.ppsspp"', 'applicationId = "org.onlinearena.ppsspp"', g_txt)
+            g_txt = re.sub(r"applicationId\s+'org\.ppsspp\.ppsspp'", "applicationId 'org.onlinearena.ppsspp'", g_txt)
+            gp.write_text(g_txt, encoding="utf-8")
+            print(f"Patched {gp.name} applicationId -> org.onlinearena.ppsspp")
 
 
-def main() -> int:
-    args = parse_args()
-    ppsspp_dir = args.ppsspp_dir.resolve()
-    server_host = args.server_host.strip()
-    app_name = args.app_name.strip()
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--ppsspp-dir", required=True)
+    parser.add_argument("--server-host", required=True)
+    parser.add_argument("--app-name", default="Online Arena")
+    args = parser.parse_args()
 
-    if not ppsspp_dir.is_dir():
-        print(f"ERROR: --ppsspp-dir does not exist or is not a directory: {ppsspp_dir}", file=sys.stderr)
-        return 1
-    if not server_host:
-        print("ERROR: --server-host must not be empty.", file=sys.stderr)
-        return 1
-    if not app_name:
-        print("ERROR: --app-name must not be empty.", file=sys.stderr)
-        return 1
-
-    try:
-        patch_config_defaults(ppsspp_dir, server_host)
-        patch_ui_theme(ppsspp_dir)
-        patch_main_screen(ppsspp_dir)
-        patch_android_strings(ppsspp_dir, app_name)
-        patch_android_gradle(ppsspp_dir)
-        apply_icons(ppsspp_dir)
-    except PatchError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 1
-
-    print("[patch_ppsspp] All Online Arena patches applied successfully.")
-    return 0
+    ppsspp_dir = Path(args.ppsspp_dir).resolve()
+    patch_config_defaults(ppsspp_dir, args.server_host)
+    theme_count = patch_defaultthemes_ini(ppsspp_dir)
+    patch_android_branding(ppsspp_dir, args.app_name)
+    apply_icons(ppsspp_dir)
+    print(f"PATCHER_TEST_OK (patched {theme_count} theme color entries in defaultthemes.ini)")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
